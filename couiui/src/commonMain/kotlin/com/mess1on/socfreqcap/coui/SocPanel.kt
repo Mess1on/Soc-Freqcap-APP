@@ -143,15 +143,14 @@ fun SocPanel(
 @Composable
 private fun Navigation(page: PageModel, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     val titles = listOf(Res.string.shell_home, Res.string.shell_features, Res.string.shell_apps, Res.string.shell_about)
-    val icons = listOf(COUIIcons.Home, COUIIcons.Tune, COUIIcons.GridView, COUIIcons.Info)
-    val activeIcons = listOf(COUIIcons.Home, COUIIcons.Tune, COUIIcons.GridViewFill, COUIIcons.Info)
     FloatingNavigationBar(modifier = modifier) {
         titles.forEachIndexed { index, title ->
+            val glyph = NavGlyphs.items[index]
             FloatingNavigationBarItem(
                 selected = index == page.tab,
                 onClick = { onTab(index) },
-                icon = icons[index],
-                selectedIcon = activeIcons[index],
+                icon = glyph.outline,
+                selectedIcon = glyph.filled,
                 label = stringResource(title),
             )
         }

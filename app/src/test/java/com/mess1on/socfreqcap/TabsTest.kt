@@ -6,6 +6,24 @@ import org.junit.Test
 import kotlin.math.roundToInt
 
 class TabsTest {
+    @Test fun couiOutlineAndFillKeepTheSameGeometry() {
+        val items = com.mess1on.socfreqcap.coui.NavGlyphs.items
+        assertEquals(mainTabs.size, items.size)
+        for (pair in items.take(3)) {
+            val idle = pair.outline.root.map { it as androidx.compose.ui.graphics.vector.VectorPath }
+            val active = pair.filled.root.map { it as androidx.compose.ui.graphics.vector.VectorPath }
+            assertTrue(idle.isNotEmpty())
+            assertEquals(idle.map { it.pathData }, active.map { it.pathData })
+            assertTrue(idle.all { it.fill == null && it.stroke != null })
+            assertTrue(active.all { it.fill != null })
+        }
+        assertEquals("HomeOutline", items[0].outline.name)
+        val tracks = items[1].outline.root.first() as androidx.compose.ui.graphics.vector.VectorPath
+        val heights = tracks.pathData.filterIsInstance<androidx.compose.ui.graphics.vector.PathNode.MoveTo>()
+            .map { it.y }.distinct()
+        assertEquals(listOf(7f, 17f), heights)
+        assertEquals(3, items[1].filled.root.count()) // 一组轨道和两个旋钮
+    }
     @Test fun routesLabelsAndIconsShareOneOrder(){
         assertEquals(listOf("home","features","apps","about"), mainTabs.map { it.route })
         assertEquals(listOf("首页","功能","应用","关于"), mainTabs.map { it.title })
