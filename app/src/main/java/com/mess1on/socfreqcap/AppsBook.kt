@@ -518,13 +518,17 @@ private fun MainActivity.drawSleepBook() {
         row(this, "刷新状态", icon = "refresh", enabled = ready && !busy) { readBook() }
     }
     note("熄屏放电后等待系统空闲。重要提醒可能延迟，请先用非关键闹钟验证。")
-    section("主守护巡检", "独立于深睡开关")
-    card {
-        bookSlider(this, "SOFF_INTERVAL", "熄屏巡检", 5..300, 15, " 秒")
-        bookSlider(this, "IDLE_INTERVAL", "深度空闲巡检", 10..300, 30, " 秒")
-        toggle(this,"游戏免打扰","游戏前台时只允许优先通知",conf["GAME_DND"]=="1",bookWriteEnabled() && "GAME_DND" in conf){
-            commitBookConfig("GAME_DND",if(it)"1" else "0")
+    if (!restrictedCpu) {
+        section("主守护巡检", "独立于深睡开关")
+        card {
+            bookSlider(this, "SOFF_INTERVAL", "熄屏巡检", 5..300, 15, " 秒")
+            bookSlider(this, "IDLE_INTERVAL", "深度空闲巡检", 10..300, 30, " 秒")
+            toggle(this,"游戏免打扰","游戏前台时只允许优先通知",conf["GAME_DND"]=="1",bookWriteEnabled() && "GAME_DND" in conf){
+                commitBookConfig("GAME_DND",if(it)"1" else "0")
+            }
         }
+    } else {
+        note("预览守护当前仅支持 CPU/GPU 上限与场景交权；巡检参数由模块默认策略管理。")
     }
 }
 

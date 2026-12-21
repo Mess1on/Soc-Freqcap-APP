@@ -126,10 +126,16 @@ internal fun Fields.summary():String = when {
     !restrictedCpu() && get("state")=="game" && (get("fas_effective")=="1" || values.any{it.contains(",fas,")}) -> "FAS 待复核"
     get("state") in listOf("game","full") && get("handoff_pending")!="0" -> "交权待确认"
     downOnlyCpu() && get("state")=="game" -> "游戏 · 系统调度"
-    downOnlyCpu() && get("state")=="full" && get("reason")!="camera" -> "满血 · 系统调度"
+    downOnlyCpu() && get("state")=="full" && get("reason")!="camera" -> when(get("reason")) {
+        "boot" -> "开机满血 · 系统调度"
+        "screen" -> "熄屏 · 系统调度"
+        else -> "满血 · 系统调度"
+    }
     get("state") in listOf("game","full") -> when(get("reason")) {
         "game" -> "游戏 · 系统调度"
         "camera" -> "相机 · 系统调度"
+        "boot" -> "开机满血 · 系统调度"
+        "screen" -> "熄屏 · 系统调度"
         else -> "已交还系统"
     }
     else -> "等待守护上报"
