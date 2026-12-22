@@ -13,6 +13,18 @@ internal fun Fields.number(key:String) = get(key)?.toLongOrNull() ?: -1L
 internal fun Fields.unitValue(key:String,unit:String) = get(key)?.takeIf { (it.toDoubleOrNull() ?: -1.0)>=0 }?.plus(unit) ?: "—"
 internal fun Fields.running() = get("alive")=="1" && get("disabled")!="1" && get("safemode")!="1" && get("paused")!="1"
 
+/** ktinfo=2 repeats policy= rows. Each parameter tuple starts with the live value. */
+internal data class KernelReading(val policy: String, val governor: String, val up: String, val down: String, val load: String)
+internal fun kernelReadings(raw: String): List<KernelReading> {
+    if (raw.lineSequence().none { it == "ktinfo=2" }) return emptyList()
+    return raw.lineSequence().filter { it.startsWith("policy=") }.mapNotNull { line ->
+        val cells = line.substringAfter('=').split('\t')
+        if (cells.size != 5 || !cells[0].numbered("policy")) return@mapNotNull null
+        fun live(i: Int) = cells[i].substringBefore(',').toIntOrNull()?.takeIf { it >= 0 }?.toString() ?: "—"
+        KernelReading(cells[0], cells[1], live(2), live(3), live(4))
+    }.toList()
+}
+
 /** Native export already runs dump_cores(0). Require the full ID set, not just one core. */
 internal fun Fields.hasCompleteCoreSample():Boolean {
     val count=get("ncores")?.toIntOrNull() ?: return false
@@ -53,6 +65,12 @@ internal fun Fields.systemCpu() = cpuMode() == CpuMode.SYSTEM
 internal fun Fields.downOnlyCpu() = cpuMode() == CpuMode.DOWN_ONLY
 internal fun Fields.restrictedCpu() = cpuMode() != CpuMode.LEGACY
 
+/** R4 grants are independent and expire with the running down-only snapshot. */
+internal fun Fields.r4(flag: String) = running() && downOnlyCpu() && get("cpu_control") == "downonly" &&
+    get("cap_only") == "1" && get(flag) == "1"
+internal fun Fields.r4Fas() = r4("r4_fas") && get("fas_api") == "2" && get("fas_tune_api") == "2"
+internal fun Fields.canReportFas() = (!restrictedCpu() && get("cap_only") != "1") || r4Fas()
+
 /** Shared R2/R3 manual surface, including the importer. R3 adds mapped CPU_PCT only. */
 private val gpuSettings = setOf(
     "STRATEGY", "GPU_PCT", "SCREEN_POLICY", "APP_PROFILE", "FAS_ENABLED", "FAS_OBSERVE",
@@ -67,6 +85,9 @@ internal fun Fields.cpuSummary(): String = when {
     !running() || !restrictedCpu() -> "未确认"
     cpuPending() || (downOnlyCpu() && get("handoff_pending") == "1") -> "交权待确认"
     downOnlyCpu() && !downOnlyReady() -> "未确认"
+    inFas() -> "FAS 调频中"
+    r4Fas() && (get("fas_pending") == "1" || get("fas_state") == "pending") -> "FAS 等待恢复"
+    r4Fas() && get("state") == "game" && get("fas_effective") == "1" -> "FAS 待复核"
     downOnlyCpu() && get("state") == "normal" -> "Max 只降 · Min 系统管理"
     downOnlyCpu() && get("state") in listOf("game", "full") -> if (get("handoff_pending") == "0") "系统接管" else "交权待确认"
     get("cpu_control") == "system" && get("min_control") == "system" -> "系统接管"
@@ -82,7 +103,7 @@ internal fun Fields.waltSummary(): String = when {
     else -> "已同步 ${number("walt_cap_active")} 簇"
 }
 internal fun Fields.inFas():Boolean {
-    if (restrictedCpu() || !running() || get("state")!="game" || get("reason")!="game" || get("screen")!="on" || get("strat")!="0" ||
+    if (!canReportFas() || !running() || get("state")!="game" || get("reason")!="game" || get("screen")!="on" || get("strat")!="0" ||
         get("fas_api")!="2" || get("fas_mode")!="1" || get("fas_effective")!="1" || get("fas_pending")!="0" ||
         get("fas_exclusive")!="1" || get("handoff_pending")!="0" || get("fas_state") !in listOf("hold","trial") ||
         number("fas_fps") !in 24L..240L) return false
@@ -99,7 +120,7 @@ internal fun Fields.summary():String = when {
     get("paused")=="1" -> if(get("alive")=="1") "正在停止" else "已暂停"
     get("alive")=="0" -> "守护未运行"
     !running() -> "状态未知"
-    !restrictedCpu() && (get("fas_pending")=="1" || get("fas_state")=="pending") -> "FAS 等待恢复"
+    canReportFas() && (get("fas_pending")=="1" || get("fas_state")=="pending") -> "FAS 等待恢复"
     inFas() -> "FAS 调频中"
     get("handoff_pending")=="1" -> "正在交还系统"
     downOnlyCpu() && cpuPending() -> "CPU 交权待确认"
@@ -123,7 +144,7 @@ internal fun Fields.summary():String = when {
         get("strat")=="1" -> "智能调度中"
         else -> "常态限频中"
     }
-    !restrictedCpu() && get("state")=="game" && (get("fas_effective")=="1" || values.any{it.contains(",fas,")}) -> "FAS 待复核"
+    canReportFas() && get("state")=="game" && (get("fas_effective")=="1" || values.any{it.contains(",fas,")}) -> "FAS 待复核"
     get("state") in listOf("game","full") && get("handoff_pending")!="0" -> "交权待确认"
     downOnlyCpu() && get("state")=="game" -> "游戏 · 系统调度"
     downOnlyCpu() && get("state")=="full" && get("reason")!="camera" -> when(get("reason")) {
@@ -154,6 +175,9 @@ internal data class Domain(
     val curKHz:Long = -1L
 ) {
     // khz is the node's Max readback, not its hardware peak or instantaneous clock.
+    val limitText get() = "$amount / ${if (maxKHz > 0) String.format(Locale.ROOT, "%.0f", maxKHz / 1000.0) else "—"} MHz"
+    val limitAlert get() = result in listOf("floor", "locked", "rejected") ||
+        (source == "GPU" && targetKHz > 0 && khz > 0 && targetKHz != khz)
     val cpuMHz get() = listOf(khz,minKHz,curKHz).map { formatFrequencyMHz(it,FrequencyKind.CPU) }
     val pct get()= if(khz<=0 || maxKHz<=0) 0f else (khz.toFloat()/maxKHz).coerceIn(0f,1f)
     val amount get()= if(khz<=0) "—" else String.format(Locale.ROOT,"%.0f",khz/1000.0)
@@ -171,6 +195,10 @@ private fun Fields.cpuDomain(id:String,name:String,peak:Long):Domain {
     val cur=policyKHz("cpu_cur_khz_$id",peak)
     val base=Domain(name,max,peak,"policy$id",actualKnown=max>0,minKHz=min,curKHz=cur)
     if(!downOnlyCpu())return base
+    if(get("fas_policy")=="policy$id" && inFas()) {
+        val target=number("fas_target")
+        return base.copy(targetKHz=target,result=if(max==target) "fas" else "unconfirmed")
+    }
     if(!running() || get("state")!="normal" || get("handoff_pending")=="1")return base.copy(result="inactive")
     if(cpuPending())return base.copy(result="pending")
     if(!downOnlyReady() || get("handoff_pending")!="0")return base.copy(result="unconfirmed")
@@ -189,6 +217,7 @@ private fun Fields.cpuDomain(id:String,name:String,peak:Long):Domain {
 
 internal fun Domain.cpuTargetSummary():String {
     val text=when(result){
+        "fas" -> "FAS 调频中"
         "matched" -> "Max 与目标相同"
         "lower" -> "系统 Max 更低，不抬升"
         "pending" -> "等待确认"

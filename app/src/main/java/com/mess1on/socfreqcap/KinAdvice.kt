@@ -119,7 +119,7 @@ internal fun MainActivity.kinReview(s: KinSession) {
                 val result = runCatching { kinAdvice(r, b.current.keys) }.getOrNull()
                 if (result == null) { s.message = "建议格式或可调轴不匹配，没有写入。"; back(); return@guestTune }
                 s.message = ""; s.advice = result
-                back(); go("ai_kin_preview", "调节预览")
+                go("ai_kin_preview", "调节预览")
             }
         }
     }

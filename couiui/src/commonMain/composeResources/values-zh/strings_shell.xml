@@ -1,8 +1,8 @@
 <resources>
-    <string name="shell_home">首页</string>
-    <string name="shell_features">功能</string>
+    <string name="shell_home">概览</string>
+    <string name="shell_features">调控</string>
     <string name="shell_apps">应用</string>
-    <string name="shell_about">关于</string>
+    <string name="shell_about">我的</string>
     <string name="shell_refresh">刷新</string>
     <string name="shell_studio">AI 调节</string>
     <string name="shell_search">搜索应用名或包名</string>
@@ -17,4 +17,5 @@
     <string name="shell_environment">SoC  %1$s    ·    电量  %2$s</string>
     <string name="shell_back">返回</string>
     <string name="shell_monitor">实时监控</string>
+    <string name="shell_controls_search">搜索调控项</string>
 </resources>

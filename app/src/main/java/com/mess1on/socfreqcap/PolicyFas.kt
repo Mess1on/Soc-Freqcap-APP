@@ -3,29 +3,21 @@ package com.mess1on.socfreqcap
 
 import java.util.Locale
 
-private val fasDefaults = mapOf("FAS_MARGIN_60_X10" to 10, "FAS_TARGET_PM" to 0,
-    "FAS_CORRECT" to 1, "FAS_LOW_FPS" to 0, "FAS_OBSERVE" to 0)
 internal val MainActivity.fasSupported get() = status["fas_api"] == "2" && conf["FAS_ENABLED"]?.let { it == "0" || it == "1" } == true
-private fun validFas(values: Fields) = fasDefaults.keys.all { key ->
-    val n = values[key]?.toIntOrNull() ?: return@all false
-    n.toString() == values[key] && when (key) {
-        "FAS_MARGIN_60_X10" -> n in 0..30
-        "FAS_TARGET_PM" -> n in -50..10
-        "FAS_LOW_FPS" -> n == 0 || n in 5..240
-        else -> n in 0..1
-    }
-}
-private val MainActivity.fasAdvanced get() = fasSupported && status["fas_tune_api"] == "2" && validFas(conf)
+internal val MainActivity.observeOnly get() = capOnly && !status.r4FasTuning(conf)
+internal val MainActivity.fasModeEditable get() = pCap && (!capOnly || observeOnly || status["strat"] == "0")
+private val MainActivity.fasAdvanced get() = !observeOnly && fasSupported && status["fas_tune_api"] == "2" && validFas(conf)
 
 internal fun MainActivity.fasPage() {
     modeHint()
-    val f = PolicyForm(this, pCap && fasSupported)
+    val observe = observeOnly
+    val f = PolicyForm(this, fasModeEditable && fasSupported)
     val s = status
     val label = when {
         !fasSupported -> "未检测到 FAS 接口"
         !active -> "守护未运行或已暂停"
         restrictedCpu && s["handoff_pending"] == "1" -> "正在交还系统"
-        restrictedCpu && (s["fas_pending"] == "1" || s["fas_state"] == "pending") -> "交权待确认"
+        observe && restrictedCpu && (s["fas_pending"] == "1" || s["fas_state"] == "pending") -> "交权待确认"
         s["fas_pending"] == "1" || s["fas_state"] == "pending" -> "等待恢复 CPU 上限"
         !pCap -> "已暂停"
         s["fas_mode"] != conf["FAS_ENABLED"] -> "等待守护确认"
@@ -37,39 +29,59 @@ internal fun MainActivity.fasPage() {
             s["state"] == "game" && s["reason"] == "game" && s["strat"] == "0" && s["screen"] == "on" &&
             s["fas_policy"] == "-" && listOf("fas_actual", "fas_base", "fas_target").all { s[it] == "0" } -> "仅观察"
         s["fas_state"]?.let { it == "warmup" || it == "baseline" } == true -> "采样中"
+        s["fas_state"] == "waiting" -> if (s["fas_reason"] == "excluded") "已排除此游戏" else "等待参与游戏"
         s["fas_state"] == "cooldown" -> "冷却中"
-        s["fas_state"] == "blocked" -> if (restrictedCpu) "观察暂停" else "暂不调频"
+        s["fas_state"] == "blocked" -> if (observe) "观察暂停" else "暂不调频"
         else -> "等待确认"
     }
-    if (capOnly) {
-        section("游戏帧率", policyData.hint("fas"))
-        card {
-            f.flag(this, "FAS_ENABLED", "仅观察帧率", "游戏始终交还系统。采样有额外开销，关闭不影响游戏识别。")
-            row(this, "当前状态", value = label, icon = "pulse")
-            row(this, "参与游戏", "单独排除，不改游戏名单", icon = "game", link = true) { go("cfg_games", "参与游戏") }
-        }
-        f.finish(batch = if (f.on("FAS_ENABLED")) f.patch + ("FAS_OBSERVE" to "1") else f.patch)
-        return
+    val detail = when {
+        f.pending -> "待保存"
+        label == "已关闭" -> "可提前选择参与的游戏"
+        label == "调频中" -> "${s["fas_fps"]} 帧档 · ${s["fas_policy"]} · ${s.number("fas_actual") / 1000} MHz"
+        else -> ""
     }
-    section("游戏调度", policyData.hint("fas"))
     card {
-        f.flag(this, "FAS_ENABLED", "帧感调频", "仅对参与的名单游戏识别帧档，出现掉帧时撤回")
-        val detail = if (s.inFas() && label == "调频中") "${s["fas_fps"]} 帧档 · ${s["fas_policy"]} · ${s.number("fas_actual") / 1000} MHz" else ""
-        row(this, label, detail, icon = "pulse")
+        toggle(this, getString(R.string.ia_fas), if (observe) "自动识别帧档，仅观察帧率，不接管游戏调频。" else "自动识别帧档，掉帧时撤回调频。",
+            f.on("FAS_ENABLED"), f.canEdit, icon = "pulse") { f.stage("FAS_ENABLED", if (it) 1 else 0, 0) }
+        row(this, label, value = detail)
     }
-    f.finish()
-    section("参与范围")
+    f.finish(batch = if (observe && f.on("FAS_ENABLED")) f.patch + ("FAS_OBSERVE" to "1") else f.patch)
+    val advanced = getString(R.string.ia_advanced)
     card {
-        row(this, "参与游戏", "单独排除，不改游戏名单", icon = "game", link = true) { go("cfg_games", "参与游戏") }
-        row(this, "高级调节", "仅观察、帧率余量与保护线", policyData.hint("cfg_fas"), "sliders", link = true) { go("cfg_fas", "高级调节") }
+        row(this, advanced, value = if (observe) "仅观察" else policyData.hint("cfg_fas"), link = true) { go("cfg_fas", advanced) }
     }
-    note("FAS 获得调频授权时，暂停该游戏的线程分配。仅观察不会接管线程。")
+    fasGames()
 }
 
 internal fun MainActivity.fasTuning() {
+    if (observeOnly) {
+        section("帧率观察", "不写入频率")
+        card {
+            row(this, "仅观察", "当前守护采集呈现帧，不执行试降频率或实时修正。", icon = "pulse")
+            row(this, "采样状态", value = when (status["fas_state"]) {
+                "off" -> "已关闭"
+                "waiting" -> "等待游戏"
+                "observe" -> "采样中"
+                "smart" -> "智能模式暂停"
+                "cooldown" -> "冷却中"
+                else -> "—"
+            })
+        }
+        val last = status["fas_last_pkg"]?.takeUnless { it.isBlank() || it == "-" }
+        section("上次游戏", last?.let { policyData.gameLabels[it] ?: it }.orEmpty())
+        card {
+            fun rate(key: String) = status[key]?.takeIf { it.toDoubleOrNull()?.let { n -> n > 0 && n <= 1000 } == true }?.plus(" FPS") ?: "—"
+            row(this, "识别帧档", value = rate("fas_last_fps"))
+            row(this, "平均帧率", value = rate("fas_last_avg"))
+            row(this, "1% Low", value = rate("fas_last_low"))
+            row(this, "采样帧数", value = status.number("fas_last_frames").takeIf { it > 0 }?.toString() ?: "—")
+        }
+        if (last == null) note("尚无有效游戏样本。开启观察并运行参与的游戏后，返回查看。")
+        return
+    }
     modeHint()
     if (!fasAdvanced) note("模块尚未提供有效的高级调节参数，仅供查看。")
-    val f = PolicyForm(this, pCap && fasAdvanced)
+    val f = PolicyForm(this, fasModeEditable && fasAdvanced)
     val batch = fasDefaults.mapValues { (k, v) -> f.value(k, v.toString()) }
     val margin = f.n("FAS_MARGIN_60_X10", 10)
     val low = f.n("FAS_LOW_FPS")

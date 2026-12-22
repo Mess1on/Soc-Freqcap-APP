@@ -13,7 +13,6 @@ import androidx.compose.ui.platform.ComposeView
 import com.mess1on.socfreqcap.coui.*
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlin.math.roundToInt
 
 /** 同一个 Activity、会话、配置草稿和确认回调，切换的是渲染器。 */
 internal class CouiHost(private val ui: MainActivity) {
@@ -52,7 +51,6 @@ internal class CouiHost(private val ui: MainActivity) {
                 appearance = state.value,
                 onAppearance = ::update,
                 onLiquid = { ui.chooseStyle("liquid") },
-                onWallpaper = ui.paper::open,
                 panel = dialog.value,
                 dismiss = ::dismiss,
                 message = feedback.value,
@@ -88,12 +86,18 @@ internal class CouiHost(private val ui: MainActivity) {
 
     fun render() = with(ui) {
         refresh()
-        val current = history.last()
-        val root = history.size == 1
-        val key = if (root) "root" else "${history.size}:$route:$args"
-        val prior = pages.value
-        val stack = prior.takeWhile { it.id != key }.take(history.size - 1).toMutableList()
-        if (root) stack.clear()
+        val stack = mutableListOf<PageModel>()
+        if (history.size > 1) {
+            // Switching to COUI on a detail page creates a new host with no retained root.
+            val parent = history.first()
+            stack += pages.value.firstOrNull { it.root && it.route == parent.route } ?: model(parent, true)
+        }
+        stack += model(history.last(), history.size == 1)
+        pages.value = stack
+    }
+
+    private fun model(current: Screen, root: Boolean): PageModel = with(ui) {
+        val route = current.route
         val content = collect {
             if (route !in listOf("home", "wallpaper", "theme", "features", "about", "support") && !ready) {
                 val title = when { demo -> "只读预览"; connected -> "模块已停用"; else -> "模块未连接" }
@@ -103,7 +107,7 @@ internal class CouiHost(private val ui: MainActivity) {
             when (route) {
                 "home" -> couiHome()
                 "theme" -> Unit
-                else -> drawRoute()
+                else -> drawRoute(route)
             }
         }
         if (iconGeneration != appIcons.generation) {
@@ -112,21 +116,22 @@ internal class CouiHost(private val ui: MainActivity) {
         }
         val paper = pagePaper
         val from = epoch
-        stack += PageModel(
-            id = key, route = current.name, title = when(route){ "cfg_freq" -> frequencyTitle; "apps" -> "应用策略"; else -> current.title }, tab = index, root = root, rows = content,
+        PageModel(
+            id = if (root) "root" else current.name, route = route, title = if (root) tabTitle(index) else screenTitle,
+            tab = index, root = root, rows = content, tabLabels = mainTabs.indices.map { tabTitle(it) },
+            paneKey = "$route:${current.param}", backWithinPage = current === history.last() && backWithinPage,
             wallpaper = paper?.display?.asImageBitmap(), wallpaperAlpha = (paper?.style?.visible ?: 100) / 100f,
             focusX = ((paper?.style?.focusX ?: 50) - 50) / 50f,
             focusY = ((paper?.style?.focusY ?: 50) - 50) / 50f,
             cardOpacity = (paper?.style?.cards ?: 100) / 100f,
             onTab = { if (epoch == from) tab(it) }, onBack = { if (epoch == from) back() },
-            onAppearance = if (route == "settings") ({ go("theme", "主题设置") }) else null,
-            onAi = if (route == "home") ({ go("ai", "AI 调节") }) else null,
-            onRefresh = if (route in setOf("home", "features", "monitor", "energy", "logs", "policy", "readback", "cfg_freq")) ::refreshPage else null,
+            onControlSearch = if (route == "home") ({ if (epoch == from) searchFeatures() }) else null,
+            onRefresh = if (route in setOf("home", "features", "monitor", "energy", "logs", "readback", "cfg_freq", "cfg_limits")) ::refreshPage else null,
             search = when {
                 route == "apps" || route == "white" -> { q ->
                     if (epoch == from) couiBookSearch(q) else emptyList()
                 }
-                route == "ai_pick" || (route == "cfg_games" && policyData.games != null) -> { q ->
+                route == "ai_pick" || (route == "fas" && (policyData.games?.size ?: 0) > 8) -> { q ->
                     content.filterIsInstance<Group>().flatMap { it.rows }.filterIsInstance<Entry>().filter {
                         it.pkg != null && (it.title.contains(q, true) || it.pkg.orEmpty().contains(q, true))
                     }
@@ -135,7 +140,6 @@ internal class CouiHost(private val ui: MainActivity) {
             },
             icon = loadIcon,
         )
-        pages.value = stack
     }
 
     private fun update(next: Appearance) {
@@ -156,7 +160,6 @@ internal class CouiHost(private val ui: MainActivity) {
 internal fun MainActivity.emitCoui(item: Element) = couiHost?.emit(item) == true
 
 private fun MainActivity.couiHome() {
-    val domains = readings
     val available = connected || demo
     val preview = demo
     val paper = heroPaper
@@ -164,7 +167,7 @@ private fun MainActivity.couiHome() {
     val headline = if (available) status.summary() else if (currentError.isBlank()) "检查连接中" else "模块未连接"
     val badge = when { preview -> "只读预览"; !connected -> "连接"; else -> status["soc"]?.uppercase() ?: "设备" }
     val points = historyHz.toList()
-    val ceiling = domains.traceCeilingGHz()
+    val ceiling = readings.traceCeilingGHz()
     emitCoui(Telemetry(
         badge, status.unitValue("batt", "%"), status.unitValue("temp", "°C"), headline,
         if (ceiling > 0f) points.size else 0, preview,
@@ -196,30 +199,6 @@ private fun MainActivity.couiHome() {
         button("查看示例界面", !busy, true) { resetPreview() }
         return
     }
-    if (restrictedCpu) restrictedCpuCard()
-    section(if (restrictedCpu) "GPU 上限" else "当前上限", "读回值 / 硬件峰值")
-    card {
-        for (domain in domains) {
-            if (restrictedCpu && domain.source != "GPU") continue
-            val label = if (!restrictedCpu) domain.name else "GPU · " + when {
-                status["handoff_pending"] == "1" -> "交权中"
-                domain.result == "inactive" -> "未启用"
-                else -> gpuResultLabel(domain.result)
-            }
-            val mismatch = domain.source == "GPU" && domain.targetKHz > 0 && domain.khz > 0 && domain.targetKHz != domain.khz
-            val amount = "${domain.amount} / ${(domain.maxKHz / 1000.0).roundToInt()} MHz"
-            emitCoui(Readout(label, amount, domain.pct, mismatch || domain.result in listOf("locked", "rejected")) {
-                go("cfg_freq", frequencyTitle, domain.source)
-            })
-        }
-        row(this, if (downOnlyCpu) "设置 GPU 上限" else frequencyTitle, "选择硬件档位或百分比", icon = if (restrictedCpu) "gpu" else "cpu", link = true) {
-            go("cfg_freq", frequencyTitle, if (restrictedCpu) "GPU" else "")
-        }
-        row(this, "策略与读回明细", icon = "sliders", link = true) { go("readback", "上限明细") }
-    }
-    card {
-        row(this, "调度模式", value = if (conf["STRATEGY"] == "smart") "智能调度" else "固定限频", icon = "layers", link = true) { go("policy", "调度模式") }
-        row(this, "能耗统计", icon = "energy", link = true) { go("energy", "能耗统计") }
-        row(this, "守护管理", icon = "power", link = true) { go("manage", "守护管理") }
-    }
+    overviewLimits()
+    overviewStatus()
 }

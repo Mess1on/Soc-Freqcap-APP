@@ -99,4 +99,48 @@ gpu_cap=420000000,382000000,1200000000,2,0""")
         assertTrue(runCatching{kinLearning(cfg-LEARN_KEY)}.isFailure)
         assertTrue(runCatching{kinLearning(cfg+(HISTORY_KEY to "-2"))}.isFailure)
     }
+    private val fixed = fields("alive=1\ncpu_downonly=1\ncpu_control=downonly\ncap_only=1\nstrat=0")
+    @Test fun r4GrantsAreIndependentAndNeverImported() {
+        val groups = mapOf(
+            "r4_boost" to "GPU_BOOST_OFF", "r4_min" to "BIG_MIN", "r4_offline" to "BIG_OFFLINE",
+            "r4_kernel" to "KERNEL_TUNE KT_HISPEED KT_UP0 KT_DN3", "r4_limiter" to "LIMITER LIMITER_APPS LIMITER_SAMPLE",
+            "r4_threads" to "THREAD_ALLOC THREAD_ALLOC_GAME")
+        for ((flag, keys) in groups) for (key in keys.split(' ')) {
+            val st = fixed + (flag to "1")
+            assertTrue(key, st.restrictedConfigAllowed(key, "1"))
+            assertFalse(key, st.restrictedImportAllowed(key, "1"))
+            for (bad in listOf(st - flag, st - "cap_only", st - "cpu_downonly", st + ("paused" to "1"),
+                st + ("cpu_control" to "pending"), st + ("strat" to "1"), st + (flag to "01")))
+                assertFalse(key, bad.restrictedConfigAllowed(key, "1"))
+        }
+        val all = fixed + groups.mapValues { "1" }
+        for (key in listOf("KT_CPUSET", "KT_UP4", "KT_DN00", "CPU_MIN_LOCK", "WALT_CAP", "GOVERNOR", "THREAD_IO"))
+            assertFalse(key, all.restrictedConfigAllowed(key, "1"))
+        val cpuset = all + ("r4_cpuset" to "1")
+        val custom = mapOf("STRATEGY" to "cap", "KT_CPUSET" to "0", "KERNEL_TUNE" to "3")
+        assertTrue(cpuset.restrictedSaveAllowed(custom, mapOf("KT_CPUSET" to "1")))
+        assertFalse(cpuset.restrictedSaveAllowed(custom + ("KERNEL_TUNE" to "1"), mapOf("KT_CPUSET" to "1")))
+        assertFalse(cpuset.restrictedImportAllowed("KT_CPUSET", "1"))
+        assertFalse((cpuset - "r4_kernel").restrictedConfigAllowed("KT_CPUSET", "1"))
+        val tuned = all + ("ta_tune_api" to "1")
+        assertTrue(tuned.restrictedConfigAllowed("THREAD_SCAN_SEC", "30"))
+        for ((key, v) in mapOf("THREAD_SCAN_SEC" to "1", "THREAD_IO" to "3", "THREAD_DELAY_SEC" to "11",
+            "KT_HISPEED" to "101", "KT_UP0" to "20001", "KERNEL_TUNE" to "4", "LIMITER_SAMPLE" to "0", "BIG_MIN" to "01"))
+            assertFalse(key, tuned.restrictedConfigAllowed(key, v))
+        val config = mapOf("STRATEGY" to "cap", "BIG_MIN" to "1", "BIG_OFFLINE" to "0")
+        assertFalse(all.restrictedSaveAllowed(config, mapOf("BIG_OFFLINE" to "1")))
+        assertTrue(all.restrictedSaveAllowed(config, mapOf("BIG_OFFLINE" to "1", "BIG_MIN" to "0")))
+    }
+    @Test fun activeFasRequiresCompleteValidTuning() {
+        val st = fixed + mapOf("r4_fas" to "1", "fas_api" to "2", "fas_tune_api" to "2")
+        val config = fasDefaults.mapValues { it.value.toString() } + mapOf("STRATEGY" to "cap", "FAS_ENABLED" to "0")
+        val enable = mapOf("FAS_ENABLED" to "1")
+        assertTrue(st.restrictedSaveAllowed(config, enable))
+        assertTrue(st.restrictedSaveAllowed(config, mapOf("FAS_OBSERVE" to "0")))
+        assertFalse(st.restrictedImportAllowed("FAS_OBSERVE", "0"))
+        assertFalse(st.restrictedSaveAllowed(config + ("FAS_LOW_FPS" to "4"), enable))
+        val old = st - "r4_fas"
+        assertFalse(old.restrictedSaveAllowed(config, enable))
+        assertTrue(old.restrictedSaveAllowed(config, enable + ("FAS_OBSERVE" to "1")))
+    }
 }

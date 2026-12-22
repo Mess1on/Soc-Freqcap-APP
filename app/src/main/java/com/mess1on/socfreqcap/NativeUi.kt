@@ -14,6 +14,7 @@ import com.mess1on.socfreqcap.coui.Caption
 import com.mess1on.socfreqcap.coui.Entry
 import com.mess1on.socfreqcap.coui.RangeRow
 import com.mess1on.socfreqcap.coui.Section
+import com.mess1on.socfreqcap.coui.Segments
 
 internal fun MainActivity.dp(v:Float)=(v*resources.displayMetrics.density).roundToInt()
 internal fun MainActivity.dp(v:Int)=dp(v.toFloat())
@@ -49,6 +50,46 @@ internal fun MainActivity.iconButton(name:String,description:String,action:()->U
     }
     foreground=pressed(radius=24)
 }
+/** A selection keeps the owner page and the editor data; it never pushes a submenu. */
+internal fun MainActivity.segments(vararg choices: Pair<String, Int>, selected: String = route) {
+    val labels = choices.map { getString(it.second) }
+    val at = choices.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val from = epoch
+    segmentControl(labels, at, true) { i ->
+        if (from == epoch && !busy && i in choices.indices && i != at) go(choices[i].first, labels[i])
+    }
+}
+
+internal fun MainActivity.segmentControl(labels: List<String>, at: Int, enabled: Boolean, box: LinearLayout? = null, select: (Int) -> Unit) {
+    if (emitCoui(Segments(labels, at, enabled, select))) return
+    val inset = dp(4)
+    val rail = horizontal().apply {
+        background = round(if (pagePaper == null) mix(bg, ink, .06f) else surface, 28)
+        setPadding(inset, inset, inset, inset)
+        clipToPadding = false
+    }
+    labels.forEachIndexed { i, text ->
+        val current = i == at
+        val item = label(text, 15, if (current) style.activeText else ink, current).apply {
+            gravity = Gravity.CENTER
+            minimumHeight = dp(48)
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            background = pressed(if (current) surface else Color.TRANSPARENT, 24)
+            if (current) elevation = dp(2).toFloat()
+            isSelected = current
+            isEnabled = enabled
+            if (!enabled) alpha = .55f
+            isFocusable = true
+            setOnClickListener { if (isEnabled && !current) select(i) }
+        }
+        rail.addView(item, lp(0, -2, 1f))
+    }
+    (box ?: page).addView(rail, lp().apply {
+        if (box != null) { marginStart = dp(16); marginEnd = dp(16) }
+        bottomMargin = dp(12)
+    })
+}
+
 internal fun MainActivity.section(title:String,note:String=""){
     if(emitCoui(Section(title,note)))return
     val r=horizontal().apply{setPadding(dp(5),dp(14),dp(5),dp(8))}
@@ -78,7 +119,11 @@ internal class LiquidGroup(ui: MainActivity) : LinearLayout(ui) {
 
     init {
         orientation = VERTICAL
-        background = ui.round(ui.cardTint, 24)
+        val tint = ui.cardTint
+        background = if (!spec.refraction || ui.pagePaper != null) ui.round(tint, 24) else
+            GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
+                tint, alphaOf(tint, if (spec.dark) .68f else .58f),
+            )).apply { cornerRadius = radius }
         clipToOutline = true
         setPadding(0, ui.dp(3), 0, ui.dp(3))
         elevation = if (spec.dark) 3f * density else 2f * density
@@ -92,7 +137,7 @@ internal class LiquidGroup(ui: MainActivity) : LinearLayout(ui) {
         super.onSizeChanged(w, h, oldw, oldh)
         if (w <= 0 || h <= 0) return
         // 色带只随尺寸重建，长列表滚动和底栏采样不分配新位图。
-        edge.shader = LinearGradient(0f, 0f, 0f, h.toFloat(), spec.edgeLight, spec.edgeShade, Shader.TileMode.CLAMP)
+        edge.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), spec.edgeLight, spec.edgeShade, Shader.TileMode.CLAMP)
         light.shader = LinearGradient(0f, 0f, 0f, 18f * density,
             spec.innerGlow, alphaOf(spec.innerGlow, 0f), Shader.TileMode.CLAMP)
     }
@@ -154,7 +199,10 @@ internal fun MainActivity.row(box:LinearLayout,title:String,sub:String="",value:
     }
     if(icon.isNotEmpty()){
         val c=if(tint==danger)danger else tileColor(icon)
-        r.addView(SymbolView(this,icon,c,20).apply {background=round(alphaOf(c,if(dark).17f else .09f),12)},lp(dp(34),dp(34)).apply{marginEnd=dp(12)})
+        val size = dp(34)
+        r.addView(SymbolView(this,icon,c,20).apply {
+            background=round(alphaOf(c,if(dark).17f else .09f),12)
+        },lp(size,size).apply{marginEnd=dp(12)})
     }
     r.addView(captions(title,sub,tint),lp(0,-2,1f))
     if(value.isNotEmpty())r.addView(label(value,14,if(tint==ink)muted else tint,true).apply {
@@ -163,10 +211,31 @@ internal fun MainActivity.row(box:LinearLayout,title:String,sub:String="",value:
     if(action!=null)r.addView(SymbolView(this,"right",alphaOf(muted,.76f),16),lp(dp(20),dp(22)))
     box.addView(r,lp())
 }
-internal fun MainActivity.toggle(box:LinearLayout,title:String,sub:String,checked:Boolean,enabled:Boolean=true,change:(Boolean)->Unit){
-    if(emitCoui(Entry(title,sub,enabled=enabled,toggle={ if(enabled && !busy)change(it) },checked=checked)))return
+internal fun MainActivity.policyReading(box: LinearLayout, title: String, value: String, sub: String = "", icon: String = "") {
+    if (emitCoui(Entry(title, sub, value, icon))) return
+    line(box)
+    val r = horizontal().apply { minimumHeight = dp(58); setPadding(dp(16), dp(11), dp(16), dp(11)) }
+    if (icon.isNotEmpty()) r.addView(SymbolView(this, icon, accent, 20).apply {
+        background = round(alphaOf(accent, .11f), 10)
+    }, lp(dp(32), dp(32)).apply { marginEnd = dp(10) })
+    r.addView(captions(title, sub, ink), lp(0, -2, 1f))
+    r.addView(label(value, 13, style.activeText, true).apply {
+        background = round(alphaOf(accent, .11f), 16)
+        setPadding(dp(11), dp(5), dp(11), dp(5))
+        maxWidth = resources.displayMetrics.widthPixels * 2 / 5
+    }, lp(-2, -2).apply { marginStart = dp(8) })
+    box.addView(r, lp())
+}
+internal fun MainActivity.toggle(box:LinearLayout,title:String,sub:String,checked:Boolean,enabled:Boolean=true,icon:String="",pkg:String?=null,change:(Boolean)->Unit){
+    if(emitCoui(Entry(title,sub,icon=icon,pkg=pkg,enabled=enabled,toggle={ if(enabled && !busy)change(it) },checked=checked)))return
     line(box)
     val r=horizontal().apply {minimumHeight=dp(58);alpha=if(enabled)1f else .56f;setPadding(dp(18),dp(9),dp(17),dp(9))}
+    if (pkg != null || icon.isNotEmpty()) {
+        val image = if (pkg != null) bookIcon(pkg, title, false) else SymbolView(this, icon, accent, 21).apply {
+            background = round(alphaOf(accent, .11f), 12)
+        }
+        r.addView(image, lp(dp(38), dp(38)).apply { marginEnd = dp(10) })
+    }
     r.addView(captions(title,sub,ink),lp(0,-2,1f).apply{marginEnd=dp(12)})
     val sw=styleSwitch().apply{
         isChecked=checked;isEnabled=enabled;contentDescription=title;showText=false

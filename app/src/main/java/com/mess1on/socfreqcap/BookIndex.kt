@@ -47,6 +47,7 @@ internal class BookIndex<E : Any>(
     private var firstInstalled = emptyMap<String, String>()
     private var entriesRef: List<E>? = null
     private var scenes = emptyMap<String, E>()
+    private var localOnly = false
     private var appsFilter: BookFilter<E>? = null
     private var whiteRef: List<String>? = null
     private var builtinRef: Map<String, String>? = null
@@ -84,17 +85,22 @@ internal class BookIndex<E : Any>(
         return scenes[pkg]
     }
 
+    // null is the disconnected local browser; an empty module list matches nothing.
     fun apps(
-        entries: List<E>, installed: List<Pair<String, String>>, labels: Map<String, String>,
+        entries: List<E>?, installed: List<Pair<String, String>>, labels: Map<String, String>,
         query: String, group: String
     ): List<BookRow<E>> {
         updateNames(installed, labels)
-        updateScenes(entries)
+        updateScenes(entries.orEmpty())
+        if (localOnly != (entries == null)) {
+            localOnly = entries == null
+            appsFilter = null
+        }
         val filter = appsFilter ?: run {
-            // Keep configured but uninstalled apps. The last installed row overrides its title.
             val names = HashMap<String, String>()
-            for ((pkg, name) in installed) names[pkg] = name.ifBlank { label(pkg) }
-            for (pkg in scenes.keys) if (pkg !in names) names[pkg] = label(pkg)
+            for ((pkg, name) in installed) {
+                if (localOnly || pkg in scenes) names[pkg] = name.ifBlank { label(pkg) }
+            }
             val rows = buildList<BookRow<E>>(names.size) {
                 for ((pkg, name) in names) add(BookRow(pkg, name, scenes[pkg]))
                 sortWith(compareBy({ it.entry == null }, { it.labelKey }, { it.pkg }))

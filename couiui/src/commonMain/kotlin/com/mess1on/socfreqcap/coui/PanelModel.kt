@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 /** 仅描述业务数据和事件，不保存 Android View，不改变模块协议。 */
 sealed interface Element
 class Section(val title: String, val note: String = "") : Element
+class Segments(val labels: List<String>, val selected: Int, val enabled: Boolean, val select: (Int) -> Unit) : Element
 class Caption(val text: String) : Element
 class Group(val rows: List<Element>) : Element
 class Action(val title: String, val enabled: Boolean, val secondary: Boolean, val click: () -> Unit) : Element
@@ -23,7 +24,7 @@ class RangeRow(
     val unit: String, val enabled: Boolean, val change: (Int) -> Unit,
 ) : Element
 class Picture(val image: ImageBitmap, val description: String, val height: Int, val crop: Boolean = false) : Element
-class Readout(val label: String, val amount: String, val fraction: Float, val alert: Boolean, val click: () -> Unit) : Element
+class Readout(val label: String, val amount: String, val fraction: Float, val alert: Boolean, val gpu: Boolean) : Element
 class HeroText(val status: String, val badge: String, val label: String, val detail: String, val hint: String)
 class Telemetry(
     val badge: String, val battery: String, val temperature: String, val status: String,
@@ -45,7 +46,8 @@ class PageModel(
     val rows: List<Element>, val wallpaper: ImageBitmap? = null, val wallpaperAlpha: Float = 1f,
     val focusX: Float = 0f, val focusY: Float = 0f, val cardOpacity: Float = 1f,
     val onTab: (Int) -> Unit, val onBack: () -> Unit, val onRefresh: (() -> Unit)? = null,
-    val onAppearance: (() -> Unit)? = null, val onAi: (() -> Unit)? = null,
+    val onControlSearch: (() -> Unit)? = null,
     val search: ((String) -> List<Element>)? = null,
+    val tabLabels: List<String>, val paneKey: String, val backWithinPage: Boolean,
     val icon: suspend (String) -> ImageBitmap?,
 )

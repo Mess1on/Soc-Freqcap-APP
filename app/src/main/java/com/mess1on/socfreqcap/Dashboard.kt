@@ -74,7 +74,7 @@ internal class Trace(val ui:MainActivity):View(ui){
     }
 }
 
-/** Same policy order and units in Overview, Readback and Policy. */
+/** Detailed CPU metrics belong in readback and frequency settings. */
 internal fun MainActivity.restrictedCpuCard(bindings:MutableList<(List<Domain>)->Unit>?=null){
     val down=downOnlyCpu
     section("CPU 系统读数", if(down) "Max 只降 · MHz" else "只读 · MHz")
@@ -93,7 +93,6 @@ internal fun MainActivity.restrictedCpuCard(bindings:MutableList<(List<Domain>)-
             val cpu=status.cpuSummary();val walt=status.waltSummary()
             row(this,"CPU / WALT","CPU $cpu\nWALT $walt"+if(down)" · 事件 "+status.capEventBackend() else "",
                 tint=if(cpu=="交权待确认" || walt=="等待恢复")danger else ink)
-            if(down && route in listOf("home","readback"))row(this,"设置 CPU Max","按簇选择频点或百分比",icon="cpu",link=true){go("cfg_freq",frequencyTitle)}
         }
         return
     }
@@ -126,7 +125,6 @@ internal fun MainActivity.restrictedCpuCard(bindings:MutableList<(List<Domain>)-
         if(cells.isEmpty())bodyText(this,"未读到 CPU 频率簇，请刷新。",13)
         line(this)
         state.setPadding(dp(16),dp(12),dp(16),dp(12));addView(state,lp())
-        if(down && route in listOf("home","readback"))row(this,"设置 CPU Max","按簇选择频点或百分比",icon="cpu"){go("cfg_freq",frequencyTitle)}
     }
     val update:(List<Domain>)->Unit={rows->
         for((i,labels) in cells){
@@ -197,6 +195,68 @@ internal fun MainActivity.overviewHero(): OverviewHero {
     return OverviewHero(frame,state,jump,track,peak,detail)
 }
 
+/** One ordered set of Max readbacks for both themes. Min, Cur and ownership stay in readback. */
+internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) -> Unit>? = null) {
+    section(getString(R.string.ia_current_limits), getString(R.string.ia_peak_hint))
+    card {
+        readings.forEachIndexed { i, domain ->
+            val gpu = domain.source == "GPU"
+            if (coui) {
+                emitCoui(com.mess1on.socfreqcap.coui.Readout(
+                    domain.name, domain.limitText, domain.pct, domain.limitAlert, gpu,
+                ))
+                return@forEachIndexed
+            }
+            val block = column().apply {
+                minimumHeight = dp(60)
+                setPadding(dp(18), dp(14), dp(18), dp(10))
+            }
+            val bar = horizontal()
+            val title = label(domain.name, 15, ink, true)
+            val value = label("", 14, muted, true).apply { gravity = Gravity.END }
+            bar.addView(title, lp(0, -2, 1f))
+            bar.addView(value, lp(-2, -2).apply { marginStart = dp(8) })
+            block.addView(bar, lp())
+            val track = FrameLayout(this@overviewLimits).apply {
+                background = round(mix(surface, ink, if (dark) .15f else .085f), 4)
+                clipToOutline = true
+            }
+            val fill = View(this@overviewLimits).apply {
+                background = round(if (gpu) style.gpuTrack else accent, 4)
+                pivotX = 0f
+            }
+            track.addView(fill, FrameLayout.LayoutParams(-1, -1))
+            block.addView(track, lp(-1, dp(7)).apply { topMargin = dp(10) })
+            addView(block, lp())
+            fun update(rows: List<Domain>) {
+                val current = rows[i]
+                val text = current.limitText
+                if (value.text != text) value.text = text
+                value.setTextColor(if (current.limitAlert) danger else muted)
+                fill.scaleX = current.pct
+                block.contentDescription = "${current.name}, $text"
+            }
+            bindings?.add(::update) ?: update(readings)
+        }
+        row(this, frequencyTitle, "选择硬件档位或百分比", icon = if (status.systemCpu()) "gpu" else "cpu", link = true) {
+            go("cfg_freq", frequencyTitle)
+        }
+        row(this, "策略与读回明细", icon = "sliders", link = true) { go("readback", "上限明细") }
+    }
+}
+
+internal fun MainActivity.overviewStatus() {
+    val mode = when (conf["STRATEGY"]) {
+        "smart" -> getString(R.string.ia_smart_short)
+        "cap" -> getString(R.string.ia_fixed_short)
+        else -> "—"
+    }
+    card {
+        row(this, getString(R.string.ia_mode), value = mode, icon = "layers")
+        row(this, getString(R.string.ia_stats), icon = if (coui) "energy" else "leaf", link = true) { go("energy", "统计") }
+    }
+}
+
 internal fun MainActivity.drawHome(){
     val hero=overviewHero()
     val state=hero.state;val peak=hero.peak;val detail=hero.detail
@@ -217,49 +277,8 @@ internal fun MainActivity.drawHome(){
         addView(strip,lp());addView(chart,lp(-1,dp(59)).apply{marginStart=dp(13);marginEnd=dp(13);bottomMargin=dp(10)})
         isFocusable=true;setOnClickListener{go("monitor","实时监控")};foreground=pressed()
     }
-    val domains=readings
-    if(restrictedCpu)restrictedCpuCard(notes)
-    section(if(restrictedCpu)"GPU 上限" else "当前上限","读回值 / 硬件峰值")
-    card {
-        domains.forEachIndexed {i,dom->
-            if(restrictedCpu && dom.source!="GPU")return@forEachIndexed
-            val bar=horizontal().apply{setPadding(dp(18),dp(12),dp(18),dp(7))}
-            val title=label(dom.name,15,ink,true)
-            if(restrictedCpu)notes.add { rows ->
-                val result=rows[i].result
-                title.text="GPU · "+when {
-                    status["handoff_pending"]=="1" -> "交权中"
-                    result=="inactive" -> "未启用"
-                    else -> gpuResultLabel(result)
-                }
-            }
-            bar.addView(title,lp(0,-2,1f))
-            val amount=label("",14,muted,true);bar.addView(amount);addView(bar,lp())
-            bar.minimumHeight=dp(48);bar.isFocusable=true;bar.background=pressed(radius=14)
-            bar.setOnClickListener{go("cfg_freq",frequencyTitle,dom.source)}
-
-            val tint=if(dom.source=="GPU")if(dark)0xff60dcc5.toInt() else 0xff159d88.toInt() else accent
-            val trackBar=FrameLayout(this@drawHome).apply{background=round(mix(surface,ink,.085f),5);clipToOutline=true}
-            val filled=View(this@drawHome).apply{background=round(tint,5);pivotX=0f}
-            trackBar.addView(filled,FrameLayout.LayoutParams(-1,-1));addView(trackBar,lp(-1,dp(7)).apply{marginStart=dp(18);marginEnd=dp(18);bottomMargin=dp(8)})
-            notes.add {rows->
-                val d=rows.getOrNull(i)
-                val mismatch=dom.source=="GPU" && d!=null && d.targetKHz>0 && d.khz>0 && d.targetKHz!=d.khz
-                if(dom.source=="GPU")amount.setTextColor(if(mismatch||d?.result=="locked"||d?.result=="rejected")danger else muted)
-                amount.text=(if(mismatch)"未匹配  " else "")+"${d?.amount?:"—"} / ${((d?.maxKHz?:0L)/1000.0).roundToInt()} MHz"
-                filled.scaleX=d?.pct?:0f
-            }
-        }
-        row(this,if(downOnlyCpu)"设置 GPU 上限" else frequencyTitle,"选择硬件档位或百分比",icon=if(restrictedCpu)"gpu" else "cpu"){
-            go("cfg_freq",frequencyTitle,if(restrictedCpu)"GPU" else "")
-        }
-        row(this,"策略与读回明细",icon="sliders"){go("readback","上限明细")}
-    }
-    card {
-        row(this,"调度模式",value=if(conf["STRATEGY"]=="smart")"智能调度" else "固定限频",icon="layers"){go("policy","调度模式")}
-        row(this,"能耗统计",icon="leaf"){go("energy","能耗统计")}
-        row(this,"守护管理",icon="power"){go("manage","守护管理")}
-    }
+    overviewLimits(notes)
+    overviewStatus()
     refreshReadings={
         val title=status.summary()
         if(state.text!=title)state.text=title

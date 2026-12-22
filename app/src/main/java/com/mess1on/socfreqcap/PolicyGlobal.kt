@@ -1,31 +1,32 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 package com.mess1on.socfreqcap
 
-internal fun MainActivity.globalPage() {
-    val f = PolicyForm(this, ready && !demo)
-    if (downOnlyCpu) note("CPU 仅下压 Max。Min、WALT 和调速器由系统管理。")
-    else if (restrictedCpu) note("CPU 与 WALT 只读。旧辅助调速参数保留，不参与调节。")
-    else section("辅助调速器", if (pSmart) "智能模式暂停" else "固定模式")
-    if (!restrictedCpu) card {
-        val limiter = f.on("LIMITER", 0) && f.on("LIMITER_APPS", 1)
-        toggle(this, "辅助调速器", "持续轻载且频率偏高时试降一档；游戏、相机、智能模式和充电时暂停", limiter,
-            f.canEdit && "LIMITER" in conf) { on ->
-            if (on) {
-                f.put("LIMITER", "1", "0")
-                f.put("LIMITER_APPS", "1", "1")
-            } else f.put("LIMITER", "0", "0")
+internal fun MainActivity.limiterPage() {
+    val supported = !capOnly || status.r4("r4_limiter")
+    if (supported) modeHint()
+    val f = PolicyForm(this, fixedToolsEditable && supported)
+    card {
+        toggle(this, getString(R.string.ia_limiter), "持续轻载且频率偏高时，尝试降低一个频率档位。",
+            supported && f.on("LIMITER") && f.on("LIMITER_APPS", 1), f.canEdit && "LIMITER" in conf, icon = "gauge") { on ->
+            f.put("LIMITER", if (on) "1" else "0", "0")
+            if (on) f.put("LIMITER_APPS", "1", "1")
             render()
         }
-        if ("LIMITER_SAMPLE" in conf) {
-            val options=listOf("系统统计","最忙单核","perf 事件")
-            val current=f.n("LIMITER_SAMPLE",3)-1
-            row(this,"采样方式","perf 不可用时回退最忙单核",options.getOrNull(current)?:"未知",enabled=f.canEdit){
-                choose("采样方式",options,current){i->f.stage("LIMITER_SAMPLE",i+1,3)}
-            }
-        }
-        if (status["lim"].orEmpty().isNotEmpty())
-            row(this, "当前回读", status["lim"].orEmpty(), status["lmsrc"].orEmpty(), icon = "info")
+        if (!supported) body(this, "当前守护未开放辅助调速器。下方为保存的采样设置。")
+        else if (capOnly) row(this, "当前回读", listOfNotNull(status["lmsrc"], status["lmwhy"]).joinToString(" · "), status["lim"].orEmpty().ifBlank { "—" })
+        else if (!status["lim"].isNullOrBlank()) row(this, "当前回读", status["lmwhy"].orEmpty(), status["lmsrc"] ?: status["lim"].orEmpty())
     }
+    section("采样方式")
+    val samples = listOf("整簇平均", "最忙单核", "perf 事件")
+    segmentControl(samples, (f.n("LIMITER_SAMPLE", 3) - 1).coerceIn(0, 2), f.canEdit && "LIMITER_SAMPLE" in conf) {
+        if (it in samples.indices) f.stage("LIMITER_SAMPLE", it + 1, 3)
+    }
+    note("perf 不可用时回退到最忙单核。游戏、相机、智能调度或充电时暂停，负载回升时撤回额外限制。")
+    f.finish()
+}
+
+internal fun MainActivity.globalPage() {
+    val f = PolicyForm(this, ready && !demo)
     section("低电与夜间")
     card {
         f.flag(this, "AUTO_BATT", "低电自动省电", "按电量阈值收紧封顶", 1)

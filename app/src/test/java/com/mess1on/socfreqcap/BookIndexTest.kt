@@ -18,8 +18,7 @@ class BookIndexTest {
             ?.second?.takeIf { it.isNotBlank() } ?: pkg.substringAfterLast('.').ifBlank { pkg }
         val byPkg = entries.associateBy { it.pkg }
         val names = linkedMapOf<String, String>()
-        entries.forEach { names[it.pkg] = label(it.pkg) }
-        installed.forEach { names[it.first] = it.second.ifBlank { label(it.first) } }
+        installed.filter { it.first in byPkg }.forEach { names[it.first] = it.second.ifBlank { label(it.first) } }
         val q = query.trim().lowercase()
         return names.entries.filter { (pkg, name) ->
             q.isEmpty() || pkg.lowercase().contains(q) || name.lowercase().contains(q)
@@ -36,7 +35,7 @@ class BookIndexTest {
             .map { Triple(it.key, it.value, byPkg[it.key]) }
     }
 
-    @Test fun configuredFirstAndEveryGroupMatchThePreviousPipeline() {
+    @Test fun everyGroupOnlyIncludesInstalledConfiguredApps() {
         val entries = listOf(
             Scene("x.GAME", "full", "game"), Scene("x.manual", "full", "mode"),
             Scene("x.removed", "keep", "mode"), Scene("x.a", "social", "category"),
@@ -70,13 +69,12 @@ class BookIndexTest {
         assertEquals("音乐", index.apps(audio, installed, labels, "", "audio").single().label)
         assertSame(game.single(), index.entry(game, "x.player"))
         assertTrue(index.apps(game, installed, labels, "", "audio").isEmpty())
-        assertEquals("播放器", index.apps(game, renamed, labels, "", "game").single().label)
-        assertEquals("缓存名", index.apps(game, emptyList(), labels, "", "game").single().label)
+        assertTrue(index.apps(game, emptyList(), labels, "", "game").isEmpty())
         val updated = mapOf("x.player" to "已更新")
-        assertEquals("已更新", index.apps(game, emptyList(), updated, "", "game").single().label)
-        assertTrue(index.apps(emptyList(), renamed, updated, "", "game").isEmpty())
-        assertNull(index.entry(emptyList(), "x.player"))
-        assertEquals("播放器", index.apps(emptyList(), renamed, updated, "", "none").single().label)
+        assertTrue(index.apps(game, emptyList(), updated, "", "game").isEmpty())
+        assertTrue(index.apps(emptyList(), renamed, updated, "", "all").isEmpty())
+        assertEquals("播放器", index.apps(null, renamed, updated, "", "all").single().label)
+        assertTrue(index.apps(emptyList(), renamed, updated, "", "all").isEmpty())
     }
 
     private class CountingList<T>(private val items: List<T>) : AbstractList<T>() {
@@ -139,13 +137,14 @@ class BookIndexTest {
         val real = index()
         val entries = listOf(Scene("x.news", "news", "category"), Scene("x.audio", "audio", "category"))
         val labels = emptyMap<String, String>()
-        val sample = preview.apps(entries, emptyList(), labels, "", "all")
-        assertEquals(listOf("x.audio", "新闻"), sample.map { it.label })
-        val active = real.apps(entries, emptyList(), labels, "", "all")
-        assertEquals(listOf("audio", "news"), active.map { it.label })
+        val installed = listOf("x.news" to "新闻")
+        val sample = preview.apps(entries, installed, labels, "", "all")
+        assertEquals(listOf("新闻"), sample.map { it.label })
+        val active = real.apps(entries, installed, labels, "", "all")
+        assertEquals(listOf("新闻"), active.map { it.label })
         assertNotSame(sample.first(), active.first())
         assertTrue(real.apps(emptyList(), emptyList(), labels, "", "news").isEmpty())
-        assertSame(sample, preview.apps(entries, emptyList(), labels, "", "all"))
+        assertSame(sample, preview.apps(entries, installed, labels, "", "all"))
     }
 
     @Test fun pageWindowsDoNotSkipOrDuplicateRowsAtBoundaries() {

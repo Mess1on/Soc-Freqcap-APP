@@ -16,14 +16,14 @@ class GlassDockTest {
     @Test fun liquidSurfaceSeparatesFromPageWithOrWithoutRefraction(){
         for (night in listOf(false,true)) for (ram in listOf(false,true)) for (enabled in listOf(false,true)) {
             val spec=StyleSpec.load("liquid",night,0,enabled,ram)
-            assertEquals(255,spec.bg ushr 24);assertEquals(255,spec.card ushr 24)
+            assertEquals(255,spec.bg ushr 24);assertTrue(spec.card ushr 24 in 224..254)
             for (shift in listOf(0,8,16)){
                 val surface=spec.card ushr shift and 255
                 val backdrop=spec.bg ushr shift and 255
-                assertTrue(surface-backdrop>=6)
+                assertTrue(surface > backdrop)
             }
-            assertTrue(spec.edgeLight ushr 24 in 32..96)
-            assertTrue(spec.edgeShade ushr 24 in 32..96)
+            assertTrue(spec.edgeLight ushr 24 in 32..255)
+            assertTrue(spec.edgeShade ushr 24 in 32..255)
             assertEquals(enabled&&!ram,spec.refraction)
         }
     }

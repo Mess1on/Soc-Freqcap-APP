@@ -133,11 +133,80 @@ private fun Fields.mappedPolicy(key: String): String? {
     return id.takeIf { index in 0..254 && index.toString() == id && number("cpu_$id") in 1_000L..10_000_000L }
 }
 
-internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean {
+/** Import never grants R4 controls, even on a capable daemon. */
+internal fun Fields.restrictedImportAllowed(key: String, value: String): Boolean {
     if (gpuConfigAllowed(key, value)) return true
     if (!downOnlyCpu() || mappedPolicy(key) == null) return false
     val n = value.toIntOrNull() ?: return false
     return n in 1..100 && n.toString() == value
+}
+
+private fun String.inRange(range: IntRange): Boolean {
+    val n = toIntOrNull() ?: return false
+    return n.toString() == this && n in range
+}
+
+internal val fasDefaults = mapOf("FAS_MARGIN_60_X10" to 10, "FAS_TARGET_PM" to 0,
+    "FAS_CORRECT" to 1, "FAS_LOW_FPS" to 0, "FAS_OBSERVE" to 0)
+private fun validFasValue(key: String, value: String) = when (key) {
+    "FAS_MARGIN_60_X10" -> value.inRange(0..30)
+    "FAS_TARGET_PM" -> value.inRange(-50..10)
+    "FAS_LOW_FPS" -> value == "0" || value.inRange(5..240)
+    "FAS_CORRECT", "FAS_OBSERVE" -> value.inRange(0..1)
+    else -> false
+}
+internal fun validFas(values: Fields) = fasDefaults.keys.all { validFasValue(it, values[it].orEmpty()) }
+internal fun Fields.r4FasTuning(config: Fields) = r4Fas() && config["FAS_ENABLED"].orEmpty().inRange(0..1) && validFas(config)
+
+/** Only manual edits may extend the old import allowlist. Never accept key prefixes. */
+internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean {
+    if (key == "FAS_ENABLED") return value.inRange(0..1)
+    if (restrictedImportAllowed(key, value)) return true
+    if (get("strat") != "0") return false
+    return when (key) {
+        "GPU_BOOST_OFF" -> r4("r4_boost") && value.inRange(0..1)
+        "BIG_OFFLINE" -> r4("r4_offline") && value.inRange(0..1)
+        "BIG_MIN" -> r4("r4_min") && value.inRange(0..1)
+        "KT_CPUSET" -> r4("r4_kernel") && r4("r4_cpuset") && value.inRange(0..1)
+        "KERNEL_TUNE" -> r4("r4_kernel") && value.inRange(0..3)
+        "KT_HISPEED" -> r4("r4_kernel") && value.inRange(-1..100)
+        "KT_UP0", "KT_UP1", "KT_UP2", "KT_UP3", "KT_DN0", "KT_DN1", "KT_DN2", "KT_DN3" ->
+            r4("r4_kernel") && value.inRange(-1..20000)
+        "LIMITER", "LIMITER_APPS" -> r4("r4_limiter") && value.inRange(0..1)
+        "LIMITER_SAMPLE" -> r4("r4_limiter") && value.inRange(1..3)
+        "THREAD_ALLOC", "THREAD_ALLOC_GAME" -> r4("r4_threads") && value.inRange(0..1)
+        "THREAD_SCAN_SEC", "THREAD_DELAY_SEC", "THREAD_MAINT", "THREAD_IO", "THREAD_RENDER", "THREAD_WORK" ->
+            r4("r4_threads") && get("ta_tune_api") == "1" && value.inRange(when (key) {
+                "THREAD_SCAN_SEC" -> 2..30
+                "THREAD_DELAY_SEC" -> 0..10
+                else -> 0..2
+            })
+        in fasDefaults -> r4Fas() && validFasValue(key, value)
+        else -> false
+    }
+}
+
+/** Check both the displayed and freshly synchronized configuration, including unchanged peers. */
+internal fun Fields.restrictedSaveAllowed(config: Fields, changes: Fields): Boolean {
+    if (!changes.all { (k, v) -> k in config && restrictedConfigAllowed(k, v) }) return false
+    val fas = changes.keys.any { it == "FAS_ENABLED" || it in fasDefaults }
+    val extended = changes.any { (k, v) -> !restrictedImportAllowed(k, v) }
+    if (extended || fas) {
+        if (config["STRATEGY"] != "cap" || "STRATEGY" in changes || get("strat") == "1") return false
+    }
+    if (fas) {
+        if (get("fas_api") != "2") return false
+        if (!r4FasTuning(config)) {
+            if (changes.any { (k, v) -> k in fasDefaults && !(k == "FAS_OBSERVE" && v == "1") }) return false
+            if (changes["FAS_ENABLED"] == "1" && (changes["FAS_OBSERVE"] ?: config["FAS_OBSERVE"]) != "1") return false
+        } else if (get("strat") != "0") return false
+    }
+    if (changes["KT_CPUSET"] == "1" && (changes["KERNEL_TUNE"] ?: config["KERNEL_TUNE"]) != "3") return false
+    if (changes["BIG_MIN"] == "1" || changes["BIG_OFFLINE"] == "1") {
+        val next = config + changes
+        if (next["BIG_MIN"] == "1" && next["BIG_OFFLINE"] == "1") return false
+    }
+    return true
 }
 
 internal fun String.numbered(prefix:String): Boolean {

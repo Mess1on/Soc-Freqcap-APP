@@ -2,60 +2,67 @@
 package com.mess1on.socfreqcap
 
 private val gamePackage = Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+")
-private fun MainActivity.scanGames(expected: Pair<String, String>? = null) {
-    if (!pWritable || !fasSupported) return
+internal fun MainActivity.scanGames(expected: Pair<String, String>? = null) {
+    if (!pWritable || !fasSupported || route != "fas") return
     val data = policyData
-    data.games = null
-    fetch("读取参与游戏", { api("fas_games") }) { raw ->
+    var labels: Fields = emptyMap()
+    fetch("读取参与游戏", {
+        val raw = api("fas_games")
         val entries = fields(raw)
-        if (entries.size > 512 || entries.size != raw.lineSequence().count { it.isNotBlank() } ||
-            entries.any { (pkg, on) -> pkg.length > 160 || !gamePackage.matches(pkg) || on !in listOf("0", "1") }) {
-            toast("游戏名单不完整，请重新扫描")
-        } else {
-            data.games = entries
-            if (expected != null && entries[expected.first] != expected.second) toast("参与状态已变化，请核对回读")
+        check(entries.size <= 512 && entries.size == raw.lineSequence().count { it.isNotBlank() } &&
+            entries.all { (pkg, on) -> pkg.length <= 160 && gamePackage.matches(pkg) && on in listOf("0", "1") }) {
+            "游戏名单不完整，请重新扫描"
         }
+        val pm = packageManager
+        labels = entries.keys.associateWith { pkg ->
+            runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+        }
+        raw
+    }) { raw ->
+        val entries = fields(raw)
+        data.games = entries
+        data.gameLabels = labels
+        if (expected != null && entries[expected.first] != expected.second) toast("参与状态已变化，请核对回读")
         render()
     }
 }
 
+internal fun MainActivity.searchGames() {
+    val data = policyData
+    input("搜索游戏", "应用名或包名，留空清除", data.gameQuery) {
+        data.gameQuery = it.trim().take(128); data.count = 32; render(false)
+    }
+}
+
 internal fun MainActivity.fasGames() {
-    modeHint()
     val data = policyData
     val games = data.games
-    val supported = fasSupported
-    if (!supported) note("需要支持 FAS 的配套模块。")
-    section("名单游戏", games?.let { "${it.values.count { v -> v == "1" }} / ${it.size} 参与" }.orEmpty())
-    card {
-        row(this, if (games == null) "扫描游戏" else "重新扫描", "主用户已启用且列为游戏的应用", icon = "refresh", enabled = supported && pWritable) {
-            data.count = 32; scanGames()
-        }
-        row(this, "管理游戏名单", icon = "app", link = true) { go("apps", "应用") }
+    val query = if (coui) "" else data.gameQuery
+    val matches = games.orEmpty().filterKeys { pkg ->
+        query.isEmpty() || pkg.contains(query, true) || data.gameLabels[pkg].orEmpty().contains(query, true)
     }
-    if (games == null) return
-    note("关闭即排除，仅改变该游戏的参与标记。总开关关闭时也可预先设置。")
-    if (games.isEmpty()) return note("没有可参与的游戏，可在「功能 → 应用策略」补录。")
-    val labels = installed.toMap()
+    val title = if (games == null) getString(R.string.ia_game_list) else
+        getString(R.string.ia_game_count, games.size, games.values.count { it == "1" })
     card {
-        (if (coui) games.entries else games.entries.take(data.count)).forEach { (pkg, value) ->
-            val name = labels[pkg].orEmpty().ifEmpty { pkg }
-            val summary = if (name == pkg) "" else pkg
-            val enabled = pWritable && pCap && supported
-            val change: (Boolean) -> Unit = { checked ->
-                if (pWritable && pCap && fasSupported && data.games === games && route == "cfg_games") {
+        row(this, title, value = getString(R.string.ia_game_scan), enabled = fasSupported && pWritable) {
+            data.count = 32; data.gameQuery = ""; scanGames()
+        }
+        if (games != null && games.isEmpty()) body(this, getString(R.string.ia_no_games))
+        if (query.isNotEmpty()) row(this, "搜索：$query", value = "清除") { data.gameQuery = ""; render() }
+        if (query.isNotEmpty() && matches.isEmpty()) body(this, getString(R.string.ia_empty))
+        for ((pkg, value) in if (coui) matches.entries else matches.entries.take(data.count)) {
+            val name = data.gameLabels[pkg].orEmpty().ifBlank { pkg }
+            toggle(this, name, "", value == "1", pWritable && fasModeEditable && fasSupported, pkg = pkg) { checked ->
+                if (pWritable && fasModeEditable && fasSupported && data.games === games && route == "fas") {
                     val target = if (checked) "1" else "0"
                     data.games = null
                     mutate("更新参与状态", "fas_game", pkg, target) { scanGames(pkg to target) }
                 } else render()
             }
-            if (coui && emitCoui(com.mess1on.socfreqcap.coui.Entry(
-                    name, summary, pkg = pkg, checked = value == "1", enabled = enabled,
-                    toggle = { if (enabled && !busy) change(it) },
-                ))) return@forEach
-            toggle(this, name, summary, value == "1", enabled, change)
         }
     }
-    if (!coui && data.count < games.size) button("显示更多", !busy, true) { data.count += 32; render() }
+    if (!coui && data.count < matches.size) button("显示更多", !busy, true) { data.count += 32; render() }
+    note(getString(R.string.ia_game_note))
 }
 
 private val legacyCategories = linkedMapOf("video" to "视频", "social" to "社交", "reading" to "阅读")
@@ -111,13 +118,19 @@ internal fun MainActivity.categoryPage() {
             allowed.forEach { (cat, name) ->
                 val values = caps.categoryValues(cat, restrictedCpu)
                 val line = values?.values?.joinToString(" / ") { if (it == "0") "不限" else "$it%" }
-                row(this, name, line ?: "未读到完整上限，请刷新", data.hint("cat:$cat"), "app", enabled = values != null, link = true) {
+                row(this, name, line ?: "未读到完整上限，请刷新", data.hint("cat:$cat"), "app", enabled = values != null) {
                     go("cfg_category", "${name}分类", cat)
                 }
             }
-            row(this, "设置应用分类", icon = "app", link = true) { go("apps", "应用") }
         }
         return
+    }
+    card {
+        row(this, getString(R.string.ia_category), value = allowed.getValue(id), icon = "app") {
+            choose(getString(R.string.ia_category), allowed.values.toList(), allowed.keys.indexOf(id)) { i ->
+                go("cfg_category", "分类上限", allowed.keys.elementAt(i))
+            }
+        }
     }
     val source = caps.categoryValues(id, restrictedCpu) ?: return note("上限缺失，返回并刷新分类。")
     val f = PolicyForm(this, true, "cat:$id", source)

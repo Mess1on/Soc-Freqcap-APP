@@ -257,7 +257,7 @@
     <string name="biz_frequency_page_save_or_discard_changes_then_return_to">Save or discard changes, then return to choose a frequency</string>
     <string name="biz_frequency_page_frequency_cap_policy">Frequency cap policy</string>
     <string name="biz_frequency_page_mode_not_loaded_yet_refresh_to_continue">Mode not loaded yet. Refresh to continue.</string>
-    <string name="biz_frequency_page_these_are_upper_limits_to_tune_a">These are upper limits. To tune a specific state, open Smart targets below.</string>
+    <string name="biz_frequency_page_these_are_upper_limits_to_tune_a">These are global limits. To tune a specific state, go to Tune → Smart policy → Smart targets.</string>
     <string name="biz_frequency_page_powerd_freqcap_is_also_running_controllers_may">powerd_freqcap is also running. Controllers may override each other. This app will not disable it automatically.</string>
     <string name="biz_frequency_page_no_frequency_domains_found_check_the_module">No frequency domains found. Check the module version and status.</string>
     <string name="biz_frequency_page_select_frequency">Select frequency</string>

@@ -10,7 +10,6 @@ import androidx.compose.ui.unit.dp
 import io.github.suqi8.coui.kmp.icon.COUIIcons
 import io.github.suqi8.coui.kmp.icon.extended.GridView
 import io.github.suqi8.coui.kmp.icon.extended.GridViewFill
-import io.github.suqi8.coui.kmp.icon.extended.Info
 
 /** 图形只提供蒙版，实际颜色由 FloatingNavigationBarItem 按主题和手势状态决定。 */
 object NavGlyphs {
@@ -45,17 +44,9 @@ object NavGlyphs {
         "M12 7A3 3 0 1 0 18 7A3 3 0 1 0 12 7Z",
         "M6 17A3 3 0 1 0 12 17A3 3 0 1 0 6 17Z")
 
-    private val info = ImageVector.Builder(
-        name = "InfoSelected", defaultWidth = 24.dp, defaultHeight = 24.dp,
-        viewportWidth = 24f, viewportHeight = 24f,
-    ).apply {
-        addPath(
-            pathData = addPathNodes("M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20Z" +
-                "M10.95 10.9Q10.95 10.1 12 10.1Q13.05 10.1 13.05 10.9V16.8Q13.05 17.65 12 17.65Q10.95 17.65 10.95 16.8Z" +
-                "M10.75 7.35a1.25 1.25 0 1 0 2.5 0a1.25 1.25 0 1 0-2.5 0Z"),
-            pathFillType = androidx.compose.ui.graphics.PathFillType.EvenOdd, fill = mask,
-        )
-    }.build()
+    private val person = pair("Person",
+        "M12 3.5A4.5 4.5 0 1 0 12 12.5A4.5 4.5 0 1 0 12 3.5Z",
+        "M4 20.5C4.6 16.4 7.2 14 12 14C16.8 14 19.4 16.4 20 20.5")
 
-    val items = listOf(home, tune, Pairing(COUIIcons.GridView, COUIIcons.GridViewFill), Pairing(COUIIcons.Info, info))
+    val items = listOf(home, tune, Pairing(COUIIcons.GridView, COUIIcons.GridViewFill), person)
 }

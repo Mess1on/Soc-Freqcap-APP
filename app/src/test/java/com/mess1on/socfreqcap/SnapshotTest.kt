@@ -5,6 +5,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SnapshotTest {
+    @Test fun kernelRowsUseLiveValuesAndKeepEveryPolicy() {
+        val raw = "ktinfo=2\npolicy=policy0\twalt\t0,250,500,0,1\t0,0,0,0,1\t90,95,95,0,1\n" +
+            "policy=policy6\tschedutil\t1000,0,500,0,1\t-\t-\npolicy=invalid"
+        assertEquals(listOf(KernelReading("policy0", "walt", "0", "0", "90"),
+            KernelReading("policy6", "schedutil", "1000", "—", "—")), kernelReadings(raw))
+    }
+
     private val valid=fields("""alive=1
 state=game
 reason=game
@@ -91,6 +98,10 @@ cap_event_gpu_writes=1""")
     @Test fun goalsUsePolicyIdsAndMaxNeverCurOrLegacyRows(){
         val st=down+mapOf("cpu_cap0" to "0,0,0,4200000,fas,0", "corehz_6" to "4500000")
         val (big,little,gpu)=st.domains()
+        assertEquals(listOf("超大核", "小核", "GPU"), st.domains().map { it.name })
+        assertEquals(listOf("2112 / 4608 MHz", "2400 / 3629 MHz", "420 / 1200 MHz"), st.domains().map { it.limitText })
+        assertEquals(2112f / 4608f, big.pct, .001f)
+        assertEquals("— / 4608 MHz", (st-"cpu_max_khz_6").domains().first().limitText)
         assertEquals("policy6",big.source);assertEquals(listOf("2112","768","1632"),big.cpuMHz)
         assertEquals("matched",big.result);assertEquals(2112000L,big.targetKHz)
         assertEquals("policy0",little.source);assertEquals("lower",little.result);assertEquals(2611200L,little.targetKHz)
@@ -249,4 +260,13 @@ cap_event_gpu_writes=1""")
     @Test fun applicationTargets(){assertTrue(studioTarget("com.example.app"));for(s in listOf("", "a;date", "a.b c", "a.b\n", "a.b'", "a."+"b".repeat(160)))assertFalse(studioTarget(s))}
     @Test fun rejectAmbiguousAdviceSource(){assertTrue(runCatching{studioFields("strategy=smart\nstrategy=cap\n")}.isFailure)}
     @Test fun staleSensors(){assertEquals("—",fields("temp=-1").unitValue("temp","°C"));assertEquals("0%",fields("batt=0").unitValue("batt","%"))}
+    @Test fun r4FasStillNeedsOneConfirmedWrite() {
+        val st = down + valid + mapOf("r4_fas" to "1", "fas_tune_api" to "2", "cpu_max_khz_6" to "3600000")
+        assertTrue(st.inFas())
+        assertEquals("FAS 调频中", st.summary())
+        assertEquals("fas", st.domains().first().result)
+        for (key in listOf("r4_fas", "fas_tune_api", "cpu_cap0", "cpucur_6", "fas_actual", "cap_only", "cpu_control"))
+            assertFalse(key, (st - key).inFas())
+        assertFalse((st + ("cpu_cap1" to st.getValue("cpu_cap0"))).inFas())
+    }
 }

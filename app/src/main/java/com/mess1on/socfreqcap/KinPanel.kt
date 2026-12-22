@@ -50,11 +50,11 @@ internal fun Fields.loadedLearning(): Map<String,Int>? {
 internal fun MainActivity.kinPair(items: List<String>, selected: Int = -1, enabled: Boolean, tap: (Int) -> Unit) {
     // COUI consumes a list of elements; the detached Views page is never displayed.
     if (coui) {
-        val entry = history.lastOrNull()
+        val from = epoch
         card {
             items.forEachIndexed { id, text ->
                 row(this, text, enabled = enabled, marked = if (selected >= 0) id == selected else null) {
-                    if (enabled && !busy && history.lastOrNull() === entry) tap(id)
+                    if (enabled && !busy && epoch == from) tap(id)
                 }
             }
         }

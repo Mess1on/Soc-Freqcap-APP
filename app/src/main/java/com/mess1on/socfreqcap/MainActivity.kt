@@ -19,7 +19,6 @@ import org.json.JSONObject
 import java.util.concurrent.Executors
 import kotlin.math.*
 
-internal data class Screen(val name:String,val title:String,val param:String="",var y:Int=0)
 internal data class AppEntry(val pkg:String,val mode:String,val source:String="")
 internal class AppBook {
     var entries:List<AppEntry> = emptyList()
@@ -27,7 +26,6 @@ internal class AppBook {
     var whitelist:List<String> = emptyList()
     var loaded=false
 }
-internal val roots = mainTabs.map { Screen(it.route, it.title) }
 
 internal class MainActivity:ComponentActivity(){
     var couiHost: CouiHost? = null
@@ -90,10 +88,44 @@ internal class MainActivity:ComponentActivity(){
     val danger get()=style.error
     val surface get()=style.card
     val bg get()=style.bg
-    var index=0
-    var history=mutableListOf(roots[0].copy())
-    val route get()=history.last().name
-    val args get()=history.last().param
+    private val navigation = Navigation()
+    val index get() = navigation.index
+    val history get() = navigation.history
+    val route get() = navigation.route
+    val args get() = navigation.args
+    val backWithinPage get() = navigation.backWithinPage
+    val screenTitle: String get() {
+        val page = history.last()
+        if (history.size == 1) return tabTitle(index)
+        val label = when (page.name) {
+            "cfg_freq" -> R.string.ia_cap
+            "smart_settings" -> R.string.ia_smart_settings
+            "smart" -> R.string.ia_strategy
+            "fas" -> R.string.ia_fas
+            "threads" -> R.string.ia_threads
+            "categories" -> R.string.ia_categories
+            "manage" -> R.string.ia_manage
+            "energy" -> R.string.ia_stats
+            "logs" -> R.string.ia_logs
+            "ai" -> if (page.param.isEmpty()) R.string.ia_ai else R.string.ia_single
+            "ai_kin" -> R.string.ia_kin
+            "ai_profiles" -> R.string.ia_profiles
+            "theme" -> R.string.ia_appearance
+            "wallpaper" -> R.string.ia_paper
+            "white" -> R.string.ia_white
+            "quota" -> R.string.ia_quota
+            "limiter" -> R.string.ia_limiter
+            "tuning" -> R.string.ia_tuning
+            "global" -> R.string.ia_global
+            "access" -> R.string.ia_access
+            "support" -> R.string.ia_support
+            "monitor" -> R.string.ia_monitor
+            "readback" -> R.string.ia_readback
+            else -> return page.title
+        }
+        return getString(label)
+    }
+    fun tabTitle(i: Int) = getString(mainTabs[i].label)
     lateinit var container:FrameLayout;lateinit var scroll:StableScroll;lateinit var page:LinearLayout
     private lateinit var tabHeader:FrameLayout
     lateinit var stage:LinearLayout
@@ -140,12 +172,32 @@ internal class MainActivity:ComponentActivity(){
         prepareTheme();chrome()
         demo=BuildConfig.SOC_PREVIEW && !prefs.getBoolean("connect",false)
         if(demo)demoSample()
+        val initial = when {
+            state?.getBoolean("paper.pick") == true || state?.getBoolean("paper.editor") == true -> "about"
+            state?.getString("nav.route") == "white" -> "sleep"
+            else -> state?.getString("nav.root")
+        }
+        if (initial != null) navigation.open(initial)
         mount()
-        paper.restore(state)
+        if (state != null && !paper.restoreEditor(state)) {
+            val name = state.getString("nav.route")
+            if (name != null) {
+                // Never restore a review, a sampled payload or a pending write after process death.
+                val target = restoredRoute(name)
+                go(target, "", state.getString("nav.arg").orEmpty())
+            }
+        }
+        paper.restore()
         if(!demo)connect()
     }
     override fun onConfigurationChanged(c:Configuration){super.onConfigurationChanged(c);redress()}
-    override fun onSaveInstanceState(out:Bundle){paper.saveInstance(out);super.onSaveInstanceState(out)}
+    override fun onSaveInstanceState(out: Bundle) {
+        out.putString("nav.root", history.first().name)
+        out.putString("nav.route", if (navigation.step) history.last().name else route)
+        out.putString("nav.arg", args)
+        paper.saveInstance(out)
+        super.onSaveInstanceState(out)
+    }
     override fun onActivityResult(request:Int,result:Int,data:Intent?){super.onActivityResult(request,result,data);if(request==BackgroundEditor.PICK)paper.receive(result,data)}
     override fun onResume(){super.onResume();syncMotion();couiHost?.refresh();started=true;if(route=="access")render();GameWatchService.syncPanelRecents(this);main.removeCallbacks(tick);main.postDelayed(tick,900)}
     override fun onPause(){
@@ -261,31 +313,43 @@ internal class MainActivity:ComponentActivity(){
         scroll.addView(stage,FrameLayout.LayoutParams(-1,-2))
         container.addView(scroll,slot,placement)
     }
-    fun tab(i:Int){
-        if(i !in roots.indices)return
-        if(history.size==1 && index==i){
-            if(!coui){
-                dock.select(i,true)
-                if(scroll.position>0){replaceScroller(keepContent=true);scroll.restoreAtLayout(0)}
+    fun tab(i: Int) {
+        if (i !in roots.indices) return
+        if (history.size == 1 && index == i) {
+            if (!coui) {
+                dock.select(i, true)
+                if (scroll.position > 0) { replaceScroller(keepContent = true); scroll.restoreAtLayout(0) }
             }
             return
         }
-        if(history.size==1)offsets[index]=position()
-        val delta=i-index
-        index=i;history=mutableListOf(roots[i].copy());move(offsets[i],delta)
+        go(roots[i].name, roots[i].title)
     }
-    fun go(name:String,title:String,arg:String=""){
-        val root=roots.indexOfFirst{it.name==name}
-        if(root>=0){tab(root);return}
-        history.last().y=position();history.add(Screen(name,title,arg));move(0,1)
+    fun go(name: String, title: String, arg: String = "") {
+        val from = index
+        val primary = history.size == 1
+        val oldPage = history.last()
+        val y = position()
+        val target = if (name == "smart_settings") {
+            if (restrictedCpu) "cfg_temp" else "cfg_learn"
+        } else name
+        if (!navigation.open(target, title, arg, y)) return
+        if (primary) offsets[from] = y
+        val samePage = history.last() === oldPage
+        val delta = when {
+            samePage -> 0
+            history.size > 1 -> 1
+            else -> index - from
+        }
+        move(if (!samePage && history.size == 1 && route != "sleep" && name != "policy") offsets[index] else 0, delta)
     }
     fun back(){
         if(couiHost?.showing==true){couiHost?.dismiss();return}
         if(paper.interceptBack())return
-        when{
-            history.size>1->{history.removeAt(history.lastIndex);move(history.last().y,-1)}
-            index!=0->tab(0)
-            else->finish()
+        val page = history.last()
+        when {
+            navigation.back() -> move(history.last().y, if (history.last() === page) 0 else -1)
+            index!=0 -> tab(0)
+            else -> finish()
         }
     }
     private fun move(y:Int,delta:Int){
@@ -297,6 +361,8 @@ internal class MainActivity:ComponentActivity(){
             render(false,y,direction)
         }
         when(route){
+            "fas" -> scanGames()
+            "tuning" -> loadPolicyKernel()
             "apps","sleep","white"->if(ready)readBook()
             "logs"->if(ready && !busy)readLogs()
             "home","monitor"->poll()
@@ -320,7 +386,7 @@ internal class MainActivity:ComponentActivity(){
         dock.visibility=if(primary)View.VISIBLE else View.GONE
         positionBars()
         if(!primary || !dockWasVisible)dock.settle(index) else dock.select(index,animate)
-        heading(when(route){"cfg_freq"->frequencyTitle;"apps"->"应用策略";else->history.last().title},primary)
+        heading(screenTitle, primary)
         if(page.parent==null)stage.addView(page,lp())
         if(route !in listOf("home","wallpaper","theme","about","support","features") && !ready)card{row(this,when{demo->"只读预览";connected->"模块已停用";else->"模块未连接"},if(demo)"示例数据，不写入设备" else currentError.take(72),if(!connected)"连接" else "",icon="info",action=if(!connected)({requestConnection()}) else null)}
         drawRoute()
@@ -347,22 +413,34 @@ internal class MainActivity:ComponentActivity(){
             t.setPadding(dp(12),dp(5),dp(12),dp(6))
             (t.layoutParams as LinearLayout.LayoutParams).marginEnd=dp(5)
         }
-        if(route=="home")bar.addView(iconButton("spark","AI 调节"){go("ai","AI 调节")},lp(dp(48),dp(48)))
+        if(route=="home" || route=="features")bar.addView(iconButton("search",getString(R.string.ia_search)){searchFeatures()},lp(dp(48),dp(48)))
         when(route){
+            "fas" -> if (!policyData.games.isNullOrEmpty()) bar.addView(iconButton("search", "搜索游戏") { searchGames() },lp(dp(48),dp(48)))
             "apps","white"->bar.addView(iconButton("search","搜索应用"){searchBook()},lp(dp(48),dp(48)))
-            "home","features","monitor","energy","logs","policy","readback","cfg_freq"->
+            "home","features","monitor","energy","logs","readback","cfg_freq","cfg_limits"->
                 bar.addView(iconButton("refresh",if(demo)"刷新：确认连接本机模块" else "刷新"){refreshPage()},lp(dp(48),dp(48)))
         }
         if(primary)tabHeader.addView(bar,FrameLayout.LayoutParams(-1,-1))
         else stage.addView(bar,0,lp())
     }
 
-    fun drawRoute(){
-        when(route){
+    fun drawRoute(destination: String = route){
+        if (navigation.step && destination == route) {
+            val label = when (route) {
+                "ai_pick" -> R.string.ia_pick
+                "ai_prompts" -> R.string.ia_goal
+                "ai_survey" -> R.string.ia_survey
+                "ai_review", "ai_kin_review" -> R.string.ia_review
+                "quota" -> R.string.ia_quota
+                else -> R.string.ia_preview
+            }
+            section(getString(label))
+        }
+        when(destination){
             "home"->drawHome()
             "features"->drawFeatures()
-            "apps","sleep","white"->drawBook()
-            "settings","access","theme","wallpaper","logs","about","manage","support"->drawSettings()
+            "apps","sleep","white"->drawBook(destination)
+            "access","theme","wallpaper","logs","about","manage","support"->drawSettings(destination)
             "monitor","energy","readback"->drawMonitor()
             "ai","quota"->drawStudio()
             else->if(route.startsWith("ai_"))drawStudio() else drawPolicy()
@@ -441,6 +519,8 @@ internal class MainActivity:ComponentActivity(){
                 if(ready && status.running() && (restrictedCpu || status.hasCompleteCoreSample()))recordCores(status)
                 render()
                 if(ready)when(route){
+                    "fas" -> scanGames()
+                    "tuning" -> loadPolicyKernel()
                     "apps","sleep","white"->readBook()
                     "home","monitor"->if(status.running() && !restrictedCpu && !status.hasCompleteCoreSample())poll()
                     "logs"->readLogs()
@@ -534,22 +614,47 @@ internal class MainActivity:ComponentActivity(){
     }
     fun mutate(label:String,vararg words:String,after:(()->Unit)?=null){
         if(!ready||busy||words.isEmpty())return
-        val e=epoch;val base=conf;showBusy("$label…")
+        val e=epoch;val base=conf;val shown=status;showBusy("$label…")
         io.execute{
             val result=runCatching{
                 val before=fields(api("status"));check(before["disabled"]=="0"){"模块已停用，请刷新"}
-                val write=words[0];val changes=if(write=="conf_set_many")fields(words.drop(1).joinToString("\n")) else emptyMap()
-                if (before.restrictedCpu() || restrictedCpu) {
+                val write=words[0]
+                val changes=if(write=="conf_set_many") words.drop(1).associate {
+                    it.substringBefore('=') to it.substringAfter('=')
+                } else emptyMap()
+                val restricted=before.restrictedCpu() || shown.restrictedCpu()
+                if (restricted) {
                     check(write !in setOf("preset_apply","cat_set_many") && (write!="cat_set" || words.getOrNull(2)=="gpu")) { "控制能力已变化，请刷新" }
                     if (write=="conf_set_many" || write=="conf_import_many") {
-                        check(before.cpuMode()==status.cpuMode() && words.drop(1).all {
+                        check(before.cpuMode()==shown.cpuMode()) { "控制能力或频率域已变化，请刷新" }
+                    }
+                    if (write=="fas_game") {
+                        check(shown.cpuMode()==before.cpuMode() && listOf(shown,before).all {
+                            it["fas_api"]=="2" && it["strat"]!="1" && it.r4Fas()==shown.r4Fas()
+                        }) { "FAS 能力已变化，请刷新" }
+                        val current=fields(api("conf_sync"))
+                        check(base["STRATEGY"]=="cap" && current["STRATEGY"]=="cap" &&
+                            current["FAS_ENABLED"]==base["FAS_ENABLED"] && current["FAS_OBSERVE"]==base["FAS_OBSERVE"] &&
+                            shown.r4FasTuning(base)==before.r4FasTuning(current) &&
+                            (!before.r4FasTuning(current) || before["strat"]=="0")) { "FAS 配置已变化，请刷新" }
+                    }
+                    if (write=="conf_import_many") {
+                        check(words.drop(1).all {
                             val k=it.substringBefore('=');val v=it.substringAfter('=')
-                            status.restrictedConfigAllowed(k,v) && before.restrictedConfigAllowed(k,v)
+                            shown.restrictedImportAllowed(k,v) && before.restrictedImportAllowed(k,v)
                         }) { "控制能力或频率域已变化，请刷新" }
                     }
                 }
                 if(changes.isNotEmpty()){
                     val current=fields(api("conf_sync"));check(current["STRATEGY"]==base["STRATEGY"]&&changes.keys.all{current[it]==base[it]}){"配置已变化，请刷新再试"}
+                    if (restricted) {
+                        check(changes.size==words.size-1 && shown.restrictedSaveAllowed(base,changes) &&
+                            before.restrictedSaveAllowed(current,changes)) { "控制能力或频率域已变化，请刷新" }
+                        if ("FAS_ENABLED" in changes || changes.keys.any { it in fasDefaults }) {
+                            check(shown.r4FasTuning(base)==before.r4FasTuning(current) &&
+                                current["FAS_OBSERVE"]==base["FAS_OBSERVE"]) { "FAS 配置或能力已变化，请刷新" }
+                        }
+                    }
                 }
                 val response=api(*words)
                 val cfg=fields(api("conf_sync"));val st=fields(api("status"))
@@ -561,7 +666,7 @@ internal class MainActivity:ComponentActivity(){
                 if(isDestroyed||isFinishing)return@runOnUiThread
                 showBusy(null)
                 result.fold(onSuccess={conf=it.first;status=it.second;currentError="";val keys=if(words[0]=="conf_set_many")words.drop(1).map{word->word.substringBefore('=')}.toMutableSet() else mutableSetOf()
-                    if(restrictedCpu) keys.remove("FAS_OBSERVE")
+                    if(restrictedCpu) { if (!shown.r4FasTuning(base)) keys.remove("FAS_OBSERVE") }
                     else if(keys.any{k->k.startsWith("CPU_PCT_") || k=="GPU_PCT"}) keys.add("PERF_STRENGTH")
                     undo=if(keys.isNotEmpty() && keys.all{k->!base[k].isNullOrBlank() && !conf[k].isNullOrBlank()}) base.filterKeys{k->k in keys} to conf.filterKeys{k->k in keys} else null
                     if(e==epoch)after?.invoke();toast("$label · 已提交");render();if(ready&&route in listOf("apps","white","sleep"))readBook()},onFailure={currentError=it.message?:"写入未确认";toast(currentError);connect()})
@@ -576,7 +681,7 @@ internal class MainActivity:ComponentActivity(){
                 val label=runCatching{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString()}.getOrDefault(pkg)
                 pkg to label
             }.sortedBy{it.second.lowercase()}.toList();""
-        }){appIcons.clear();installed=items;appsState.installed=items;if(items.isEmpty())toast("没有可选应用");render()}
+        }){appIcons.clear();installed=items;if(items.isEmpty())toast("没有可选应用");render()}
     }
     val guestUsage=GuestUsage()
     val kinUsage get() = guestUsage

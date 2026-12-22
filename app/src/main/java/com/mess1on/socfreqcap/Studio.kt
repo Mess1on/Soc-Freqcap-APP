@@ -97,7 +97,7 @@ internal fun MainActivity.drawStudio() {
                 else s.selectScope(if(pSmart) TuneScope.LEARN else TuneScope.PROFILE)
                 // Only a local read. Never send a tuning request on page entry.
                 val entry=s.aiEntry
-                main.post { if (started && studio===s && history.lastOrNull()===entry && studioReady) refreshStudio(s) }
+                main.post { if (started && studio===s && history.lastOrNull()===entry && route == entry?.name && studioReady) refreshStudio(s) }
             }
             kinCurrent(s)
             when {

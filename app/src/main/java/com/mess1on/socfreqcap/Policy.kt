@@ -5,27 +5,31 @@ import android.widget.LinearLayout
 import java.util.WeakHashMap
 
 internal fun MainActivity.drawPolicy() {
-    if (restrictedCpu && route in setOf("tuning", "threads", "cfg_threads", "cfg_fas", "cfg_learn")) {
-        note("CPU 由系统调度，旧调频与线程设置保留但不生效。")
+    if (restrictedCpu && route == "cfg_learn") {
+        note(getString(R.string.ia_not_supported))
         restrictedCpuCard()
         return
     }
+    when (history.last().name) {
+        "cfg_freq" -> segments("cfg_freq" to R.string.ia_freq, "cfg_limits" to R.string.ia_limits)
+        "smart_settings" -> if (!restrictedCpu) {
+            segments("cfg_learn" to R.string.ia_learn, "cfg_temp" to R.string.ia_temp)
+        }
+    }
     when (route) {
-        "policy" -> policyHome()
         "smart" -> smartPage()
         "cfg_state" -> statePage()
         "cfg_learn" -> learnPage()
         "cfg_temp" -> tempPage()
         "global" -> globalPage()
-        "cap" -> capPage()
         "cfg_freq" -> frequencyPage()
         "cfg_limits" -> limitsPage()
+        "limiter" -> limiterPage()
         "tuning" -> kernelPage()
         "threads" -> threadPage()
         "cfg_threads" -> threadTuning()
         "fas" -> fasPage()
         "cfg_fas" -> fasTuning()
-        "cfg_games" -> fasGames()
         "categories", "cfg_category" -> categoryPage()
         else -> note("此设置不可用")
     }
@@ -38,9 +42,11 @@ internal class PolicyState(val root: String?, val connected: Boolean, val cpuMod
     var category: Fields? = null
     var categoryBasis = ""
     var games: Fields? = null
+    var gameLabels: Fields = emptyMap()
+    var gameQuery = ""
     var count = 32
     var kernel = ""
-    var cores: Fields = emptyMap()
+    var kernelPreset = 0
     fun hint(page: String) = if (drafts[page].isNullOrEmpty()) "" else "待保存"
     fun clearCategories() {
         category = null
@@ -60,53 +66,43 @@ internal val MainActivity.capOnly get() = !demo && (restrictedCpu || status["cap
 internal val MainActivity.frequencyTitle get() = if (status.systemCpu()) "GPU 上限" else "CPU / GPU 上限"
 internal val MainActivity.pWritable get() = ready && !demo && !busy
 internal val MainActivity.pCap get() = conf["STRATEGY"] == "cap" && status["strat"] != "1"
+internal val MainActivity.fixedToolsEditable get() = pCap && (!capOnly || status["strat"] == "0")
 internal val MainActivity.pSmart get() = conf["STRATEGY"] == "smart"
 
 internal fun MainActivity.modeHint(smart: Boolean = false) {
     when {
         !ready || demo -> note("只读预览 · 未连接可写模块")
-        smart && !pSmart -> note("只读 · 在「功能 → 调度模式」切换到智能调度后可调整")
+        smart && !pSmart -> note(getString(R.string.ia_smart_only))
         !smart && !pCap -> note(if (conf["STRATEGY"] == "cap") "等待守护载入固定限频，请刷新状态" else "只读 · 切回固定限频后可调整，设置已保留")
         !active -> note("守护未运行 · 保存后下次启动生效")
     }
 }
 
-private fun MainActivity.policyHome() {
+internal fun MainActivity.policyModeSwitch() {
     val selected = conf["STRATEGY"]
-    section("调度模式", if (!ready) "只读" else status.summary())
-    card {
-        fun mode(id: String, title: String, text: String, mark: String) {
-            val chosen = selected == id
-            row(this, title, text, if (chosen) "已选" else "", mark,
-                enabled = chosen || (pWritable && "STRATEGY" in conf), tint = if (chosen) accent else ink, marked = chosen,
-                action = if (chosen) null else ({
-                    val detail = if (downOnlyCpu) "CPU Max 与 GPU 上限只降不升。Min、WALT 和调速器归系统；游戏与满血应用仅撤回模块持有的限制。"
-                    else if (restrictedCpu) "只调整 GPU 上限。CPU 和 WALT 只读；名单游戏和满血应用交还系统。"
-                    else if (capOnly) "只管理 CPU / GPU 上限。名单游戏和满血应用交还系统，保留厂商温控限制。"
-                    else if (id == "smart") "按负载和温度调节。游戏调频、线程分配和内核调优暂停，设置保留。"
-                    else "按已保存的分簇上限调度，同时恢复已开启的游戏和线程策略。"
-                    ask("切换到$title？", detail, "切换") {
-                        if (pWritable && route == "policy" && conf["STRATEGY"] == selected)
-                            save(mapOf("STRATEGY" to id)) { policyData.clearCategories() }
-                    }
-                }))
+    val ids = listOf("cap", "smart")
+    val at = ids.indexOf(selected)
+    val from = epoch
+    val labels = listOf(getString(R.string.ia_fixed_short), getString(R.string.ia_smart_short))
+    section(getString(R.string.ia_mode), if (pWritable && at >= 0) "" else getString(R.string.ia_read_only))
+    if (at < 0) {
+        card { row(this, getString(R.string.ia_mode_hint), value = "—", enabled = false) }
+        return
+    }
+    segmentControl(labels, at, pWritable) { index ->
+        if (index !in ids.indices || at == index || !pWritable || epoch != from || route != "features") return@segmentControl
+        val id = ids[index]
+        val detail = when {
+            downOnlyCpu -> R.string.ia_switch_down
+            restrictedCpu -> R.string.ia_switch_gpu
+            capOnly -> R.string.ia_switch_caps
+            id == "smart" -> R.string.ia_switch_smart
+            else -> R.string.ia_switch_cap
         }
-        mode("cap", "固定限频", if(downOnlyCpu) "分簇 CPU Max 与独立 GPU 上限" else if(restrictedCpu) "自定日常 GPU 上限" else "自定各簇上限与游戏策略", "gauge")
-        mode("smart", "智能调度", if(downOnlyCpu) "只降不升，不超手动上限" else if(restrictedCpu) "按负载切换 GPU 档位" else "根据负载与温度自动换档", "spark")
-    }
-    section("频率管理", status.strategy())
-    card {
-        row(this,frequencyTitle,"按硬件频点或百分比选择",policyData.hint("cfg_freq"),if(status.systemCpu())"gpu" else "cpu", link = true){go("cfg_freq",frequencyTitle)}
-        if(restrictedCpu)row(this,"游戏与满血应用","交还系统调度 · 管理应用场景",icon="game", link = true){go("apps","应用")}
-        row(this,"性能画像",if(status.systemCpu())"仅调节 GPU 额外上限" else "单独编辑、预览和启用",icon="layers", link = true){go("ai_profiles","性能画像")}
-    }
-    if(restrictedCpu)restrictedCpuCard()
-    // All tools are reachable directly from 功能. Keep the active mode's next step here.
-    card {
-        if (pSmart) row(this, "智能策略", "六态与智能设置", icon = "layers", link = true) { go("smart", "智能策略") }
-        else row(this, "限频策略", if (capOnly) "频率上限、熄屏与交权" else "性能强度、分簇与核心控制", icon = "sliders", link = true) { go("cap", "限频策略") }
-        if (capOnly && !restrictedCpu) row(this, "CPU / WALT", "只跟随已确认的 CPU 上限", status.waltSummary(), "cpu", link = true) { go("readback", "上限明细") }
-        else row(this, "上限明细", icon = "chart", link = true) { go("readback", "上限明细") }
+        ask(getString(R.string.ia_switch_to, labels[index]), getString(detail), getString(R.string.ia_switch)) {
+            if (epoch == from && route == "features" && pWritable && conf["STRATEGY"] == selected)
+                save(mapOf("STRATEGY" to id)) { policyData.clearCategories() }
+        }
     }
 }
 
@@ -134,6 +130,14 @@ internal class PolicyForm(
     fun stage(k: String, v: Int, default: Int) {
         put(k, v.toString(), default.toString())
         a.render()
+    }
+    fun stageStrength(values: Fields, supported: Set<String>) {
+        if (!canEdit || !a.pCap || a.restrictedCpu || "PERF_STRENGTH" !in source) return
+        reset()
+        values.forEach { (key, value) -> if (key in supported) put(key, value) }
+        val level = values.getValue("PERF_STRENGTH")
+        // A caps-only request would reset the linkage, even at the same strength.
+        if (pending || level != source["PERF_STRENGTH"]) draft["PERF_STRENGTH"] = level
     }
     fun reset() { draft.clear() }
     fun flag(box: LinearLayout, k: String, title: String, hint: String = "", default: Int = 0, enabled: Boolean = true) {

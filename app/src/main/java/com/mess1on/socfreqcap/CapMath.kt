@@ -5,6 +5,24 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import java.util.Locale
 
+internal val genericSaver = mapOf(
+    "CPU_PCT_BIG" to "62", "CPU_PCT_MID2" to "67", "CPU_PCT_MID" to "70",
+    "CPU_PCT_LITTLE" to "80", "GPU_PCT" to "49",
+)
+
+/** Only compare mapped, configured domains. Never infer a scene from strength alone. */
+internal fun presetSelection(preset: Fields, values: Fields, keys: Set<String>): Int {
+    if (keys.isEmpty()) return -1
+    if (preset["none"] == "1") return if (keys.all { values[it] != null && values[it] == genericSaver[it] }) 0 else -1
+    return listOf("sav", "bal").indexOfFirst { mode ->
+        keys.all { key ->
+            val slot = if (key == "GPU_PCT") "gpu" else key.removePrefix("CPU_PCT_").lowercase()
+            val value = values[key]?.toIntOrNull()
+            value != null && value in 1..100 && value == preset["${mode}_$slot"]?.toIntOrNull()
+        }
+    }
+}
+
 internal fun strengthLimits(intensity:Int,preset:Fields,base:Fields,s:Fields):Fields {
     require(intensity in 30..100)
     val out=linkedMapOf("PERF_STRENGTH" to intensity.toString())

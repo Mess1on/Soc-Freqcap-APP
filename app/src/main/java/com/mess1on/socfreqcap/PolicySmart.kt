@@ -25,18 +25,10 @@ internal fun MainActivity.smartPage() {
             val cpu = if (bounds && !override) "CPU 自动" else "CPU ${percent("FSM_CPU_${id}_BIG")} / ${percent("FSM_CPU_${id}_OTHER")}"
             val gpu = percent("FSM_GPU_$id").let { if (it == "0%") "内置" else it }
             val tag = data.hint("state:$id").ifEmpty { if (index == current) "当前" else "" }
-            row(this, name, if (restrictedCpu) "GPU $gpu" else "$cpu · GPU $gpu", tag, tint = if (index == current) accent else ink, link = true) {
+            row(this, name, if (restrictedCpu) "GPU $gpu" else "$cpu · GPU $gpu", tag, tint = if (index == current) accent else ink) {
                 go("cfg_state", name, id)
             }
         }
-    }
-    section("智能设置")
-    card {
-        if (downOnlyCpu) row(this, "学习参数", "读取本机参数并预览建议",icon="spark",link=true){go("ai","AI 调节")}
-        if (!restrictedCpu) row(this, "曲线与学习", "省电偏向、学习速度", data.hint("cfg_learn"), "spark", link = true) { go("cfg_learn", "曲线与学习") }
-        row(this, "智能温控", "压频与恢复温度", data.hint("cfg_temp"), "temp", link = true) { go("cfg_temp", "温度与负载") }
-        row(this, "分类上限", icon = "app", link = true) { go("categories", "分类上限") }
-        row(this, "智能监控", icon = "chart", link = true) { go("monitor", "智能监控") }
     }
     note("名单游戏仍交还系统调度。六态中的游戏档不等于接管名单游戏。")
 }
@@ -44,6 +36,13 @@ internal fun MainActivity.smartPage() {
 internal fun MainActivity.statePage() {
     val id = args
     if (id !in stages) return note("未知负载档位")
+    card {
+        row(this, getString(R.string.ia_state), value = stages.getValue(id), icon = "layers") {
+            choose(getString(R.string.ia_state), stages.values.toList(), stages.keys.indexOf(id)) { i ->
+                go("cfg_state", "智能策略", stages.keys.elementAt(i))
+            }
+        }
+    }
     modeHint(true)
     val bounds = conf["FSM_BOUNDS"] != "0"
     val f = PolicyForm(this, pSmart, "state:$id")

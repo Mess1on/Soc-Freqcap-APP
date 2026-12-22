@@ -14,9 +14,9 @@
 
 | 键 | 曾经的错误做法 | 现在 |
 |---|---|---|
-| `CPU_PCT_*` / `GPU_PCT` | 性能强度卡 + 常态封顶卡 + 全局「日用调速」三处 | 只在「限频策略 → 性能强度卡」 |
+| `CPU_PCT_*` / `GPU_PCT` | 性能强度卡 + 常态封顶卡 + 全局「日用调速」三处 | 只在「限频策略 → 频率上限」（`cfg_freq`） |
 | `BIG_OFFLINE` | 智能策略「允许分类关核」+ 全局「核心控制」 | 限频策略「核心控制」；智能策略只留分类语义 |
-| `TH_*` | 全局配置 + 温控与省电页 | 只在「智能设置 → 温度控制」 |
+| `TH_*` | 全局配置 + 温控与省电页 | 历史 WebUI 归属为智能温控；当前客户端仅开放 `FSM_TEMP_IN/OUT` |
 | `QUIET_NIGHT*` | 智能设置 + 全局配置 | 只在「全局配置 → 低电与夜间」 |
 
 ### 2. UI 删掉的入口，核心必须同步停用
@@ -41,8 +41,8 @@ FSM_JOINT / FSM_CUR_HEAVY / FSM_CUR_MOD
 FSM_SKIN_HI/LO / FSM_ADPF_HI / FSM_HR_SOFT / FSM_HR_HARD
 ```
 
-> **例外：`LIMITER` 不在这份清单里。** 它是活的配置项——界面「全局配置 → 辅助调速器」
-> 有开关，`load_cfg()` 会读 conf 覆盖默认值。默认 0 只表示"默认关"，不是"固定关"。
+> **例外：`LIMITER` 不在这份清单里。** 它是活的配置项——旧版支持它的核心可在「调控 → 限频模式 → 辅助调速器」
+> 使用开关。R4 未运行辅助调速器；已保存的配置仅供查看。
 > 早期版本把它误列进来，文档（说不读）和实现（在读）就打架了。
 
 ### 3. UI 放出来的开关，核心必须有实现
@@ -53,149 +53,68 @@ FSM_SKIN_HI/LO / FSM_ADPF_HI / FSM_HR_SOFT / FSM_HR_HARD
 
 ---
 
-## 二、字段归属（当前版本）
+## 二、Android 客户端导航与字段归属
 
-分组的依据是**谁在用它**，不是谁看起来相关。
+`Tabs.kt` 定义底栏和单列目录。`Navigation.kt` 维护根页和至多一个详情页；`MainActivity` 的液态玻璃和 `CouiHost` 的 `NavDisplay` 读取这份历史。详情之间跳转替换当前详情，返回到来源底栏，不额外压栈。页内选择和确认不算详情页。
 
-### 全局配置（两种模式共用）
-
-| UI | 键 |
+| 底栏 | 入口与归属 |
 |---|---|
-| 辅助调速器 | `LIMITER` |
-| 在 APP 中启用 | `LIMITER_APPS` |
-| 在游戏中启用 | `LIMITER_GAMES` |
-| 采样方式 | `LIMITER_SAMPLE` |
-| 低电自动省电 | `AUTO_BATT` |
-| 低电触发量 | `BATT_LOW` |
-| 极低电阈值 | `BATT_CRIT` |
-| 极低电降档 | `BATT_CRIT_CUT` |
-| 夜间安静 | `QUIET_NIGHT` |
-| 夜间巡检间隔 | `QUIET_NIGHT_S` |
-| 夜间开始 / 结束 | `QUIET_NIGHT_START` / `QUIET_NIGHT_END` |
-| WiFi / 网络 / 内存调优 | `SYS_TUNE` |
-| 开机精简 | `BOOT_TRIM` |
-| 后台内存回收 | `BG_TRIM` |
-| 回收间隔 | `BG_TRIM_INTERVAL` |
-| 高级阈值 | `ADV_THRESH` |
+| 概览 `home` | 实时读数、使用场景与状态只读；点击相应卡片前往唯一编辑页。受限核心不显示芯片预设。 |
+| 调控 `features` | 单列四组。AI 调节独立首卡（包括未连接和预览），接调度模式、全局配置；限频模式含限频策略、辅助调速器、FAS、线程分配和内核参数调优；智能模式含监控、策略、设置、分类和画像；其他保留后台与休眠、统计。应用策略从底栏「应用」进入，守护与配置、诊断与日志从「我的」进入。上限明细仅从概览的「策略与读回明细」进入；频率域和调度模式在概览只展示。 |
+| 应用 `apps` | 「应用 / 休眠」页内分段。应用负责归类；休眠负责深睡、巡检，白名单 `white` 是其唯一详情。 |
+| 我的 `about` | 主题设置、自定义背景、游戏识别、守护与配置、诊断与日志、版本与支持；背景选择器恢复固定为 `about → wallpaper`。 |
 
-### 智能模式 → 智能设置
+### 旧路由和返回
 
-| UI | 键 |
+| 旧 route | 现在的落点 |
 |---|---|
-| 智能模式 | `STRATEGY` |
-| CPU 频阶包络 | `FSM_BOUNDS` |
-| 学习关闭时的固定偏向 | `FSM_ALPHA` |
-| 低温性能 | `COOL_PERF` |
-| 充电时也省电 | `CHARGE_SAVER` |
-| 省电倾向偏移 | `FSM_BATTERY_BIAS` |
-| 学习进度（-1 自动） | `FSM_LEARN_PROGRESS` |
-| 学习速度（0 暂停） | `FSM_LEARN_RATE` |
-| 高耗电判定 | `DRAIN_HIGH` |
-| 开始降温温度 | `TH_HIGH` |
-| 热保护温度 | `TH_PROTECT` |
-| 压频起始 / 松手 | `FSM_TEMP_IN` / `FSM_TEMP_OUT` |
-| 冷静 / 清凉 / 高温 / 极热 / 热否决 | `WARM_TEMP` / `COOL_TEMP` / `HOT_TEMP` / `VHOT_TEMP` / `VETO_TEMP` |
+| `settings`、`theme`、`wallpaper` | 分别为我的、主题详情、背景详情。忽略旧背景父级标记，保留选图结果和放弃确认。 |
+| `cap`、`cfg_freq`、`cfg_limits` | `cfg_freq` 限频策略的上限 / 场景分段；`GPU` 或 `policyN` 参数用于优先显示该域。 |
+| `cfg_threads`、`cfg_games`、`cfg_fas` | 线程与 FAS 高级调节由独立行打开，返回先回到所属页；参与游戏直接显示在 FAS 主页，旧 cfg_games 也到该页。仅观察设备展示会话读回，不提供主动调频参数。 |
+| `cfg_state`、`cfg_category` | 智能策略、分类上限各自的页内选择，保留状态后缀或分类 ID，返回先关闭选择。 |
+| `cfg_learn`、`cfg_temp` | 智能设置的曲线与学习 / 温控分段；受限核心不开放旧 CPU 学习参数。 |
+| `sleep`、`white` | 应用页的休眠分段、深睡白名单；返回白名单的上一页仍是休眠。 |
+| `ai_pick`、`ai_prompts`、`ai_survey`、`ai_review`、`ai_preview`、`ai_kin_review`、`ai_kin_preview` | AI/Kin 页内步骤。保持会话与目标、更新请求世代；返回先离开步骤。进程重建只恢复所属页，不重放采样、发送、预览或写入。额度 `quota` 从 AI 调节进入。 |
 
-### 智能模式 → 智能策略
+这里的路由是应用内标识，不新增对外 Intent 或模块命令。读回卡片、搜索结果和跨页快捷入口共用同一目标，不另存草稿。
 
-| UI | 键 |
+### 字段表（按实际能力显示）
+
+| 唯一编辑位置 | 字段 / 文件 |
 |---|---|
-| 六态上限（深度空闲…游戏） | `FSM_CPU_<状态>_BIG`、`FSM_CPU_<状态>_OTHER`、`FSM_GPU_<状态>` |
-| 视频 / 社交 / 阅读各档封顶 | `app_categories.conf` 的各簇 / GPU 数值 |
+| 调度模式 `policy` | `STRATEGY`；预设本身仍按原协议切到 `cap` |
+| 辅助调速器 `limiter` | `LIMITER`、`LIMITER_APPS`、`LIMITER_SAMPLE` |
+| 全局配置 `global` | `AUTO_BATT`、`BATT_LOW`、`BATT_CRIT`、`BATT_CRIT_CUT`、`QUIET_NIGHT`、`QUIET_NIGHT_S/START/END`、`SYS_TUNE`、`BOOT_TRIM`、`BG_TRIM`、`BG_TRIM_INTERVAL` |
+| 限频策略 `cfg_freq` · 频率上限 | `PERF_STRENGTH`、`CPU_PCT_BIG/MID2/MID/LITTLE`、`GPU_PCT`。整体强度和手动频点 / 百分比共用一个表单；仅对已映射域开放手动编辑。 |
+| 限频策略 · 场景与核心 | `SCREEN_POLICY`、`GPU_BOOST_OFF`、`BIG_OFFLINE`、`BIG_MIN`；CPU 下限由系统管理 |
+| 线程分配 / 内核参数调优 | `THREAD_ALLOC`、`THREAD_ALLOC_GAME`、`THREAD_SCAN_SEC`、`THREAD_DELAY_SEC`、`THREAD_MAINT/IO/RENDER/WORK`；`KERNEL_TUNE`、`KT_CPUSET`、`KT_HISPEED`、`KT_UP*`、`KT_DN*` |
+| FAS 帧感调频 | `FAS_ENABLED`、`FAS_OBSERVE`、`FAS_MARGIN_60_X10`、`FAS_TARGET_PM`、`FAS_LOW_FPS`、`FAS_CORRECT`；`fas_game` 调整参与标记，不改游戏名单 |
+| 智能策略 `smart` | 六态 `FSM_CPU_<状态>_BIG/OTHER`、`FSM_GPU_<状态>` |
+| 智能设置 `smart_settings` | `FSM_BOUNDS`、`FSM_LEARN`、`FSM_ALPHA`、`FSM_BATTERY_BIAS`、`FSM_LEARN_PROGRESS/RATE`、`COOL_PERF`、`CHARGE_SAVER`、`DRAIN_HIGH`、`FSM_TEMP_IN/OUT` |
+| 分类上限 `categories` | `app_categories.conf` 的分类 CPU/GPU 值；不是应用归类 |
+| 应用 / 休眠 | `APP_PROFILE`、`CAMERA_HOLD`、`CAMERA_HOLD_PCT`、应用名单与场景；`SOFF_INTERVAL`、`IDLE_INTERVAL`、`GAME_DND`、深睡与白名单 |
+| 游戏识别 / 诊断与日志 / 守护与配置 | `FG_ACC`、`PROBE_CADENCE` / `LOG_VERBOSE` / 运行控制、导入导出和恢复默认 |
 
-应用归类在「应用策略」写入，`APP_PROFILE` 是未分类应用的兜底开关；`BIG_OFFLINE` 只在「限频策略」维护。
+智能监控、统计和上限明细只展示读回或跳转。AI 建议、画像授权与覆盖仍走既有预览、校验和确认流程，不是第二套手工配置页。
 
-### 智能模式 → 智能监控
+## 三、模式与能力约束
 
-只读：`fsm`、`alpha`、`temp`、`psi`、`cur`、`batt`、`screen`、`cpucap_*`。
+- 固定模式专属的联动强度与预设、场景控制、线程和 FAS 由 `pCap` 等原有能力检查控制；智能专属的六态、学习和温控由 `pSmart` 控制。两种模式共用的手动天花板保持原 `cfg_freq` 的策略一致性校验，不用预设切换智能模式。
+- `capOnly` 仅展示核心控制、线程、内核和辅助调速器，不开放写入；FAS 仅观察，游戏排除名单仍可调整。`ktune_info` 的 `supported` 只表示存在节点，不能作为守护写入授权；`restrictedCpu` 不提供预设、整体强度或旧 CPU 调优。系统接管时只编辑 GPU，`downOnlyCpu` 仅在映射有效时允许分簇 CPU Max，Min、WALT 和调速器归系统。
+- 预览、未连接、忙碌时不允许模块写入。导航本身不调用写接口，不放宽写前复核、确认或写后回读。
 
-### 限频模式 → 限频策略
+## 四、使用场景
 
-| UI | 键 |
-|---|---|
-| 性能强度（总滑杆 + 分簇 + GPU） | `CPU_PCT_BIG/MID2/MID/LITTLE`、`GPU_PCT` |
-| 熄屏保持封顶 | `SCREEN_POLICY` |
-| 超大核离线 | `BIG_OFFLINE` |
-| 超大核最低频 | `BIG_MIN` |
-| CPU 下限锁 | `CPU_MIN_LOCK` |
+- 有作者预设时选择省电（`sav`）或均衡（`bal`），确认后调用 `preset_apply`。只有 `preset_get` 返回 `none=1` 才沿用原有通用省电分支。
+- 未读取预设前不猜测档位。读取后按可用域逐一匹配；不匹配显示「自定义」，不是第三个可点击预设。手动设置仍由核心清除强度联动。
 
-### 其他
+## 五、提交前检查与构建
 
-| UI | 键 / 文件 |
-|---|---|
-| 应用策略 | `APP_PROFILE`、`CAMERA_HOLD` / `CAMERA_HOLD_PCT`；场景保存在 `games.txt` / `app_categories.conf`，既有手工 `app_modes.conf` 档位照常读取 |
-| 后台与休眠 | `SOFF_INTERVAL`、`IDLE_INTERVAL`、`GAME_DND`、`GAME_CPUSET_FIX`；深睡及白名单在应用页「休眠」管理 |
-| 诊断与日志 | `LOG_VERBOSE`、`PROBE_CADENCE` |
-| 其他设置 | 导入 / 导出 / 重启 / 恢复默认 |
-
----
-
-## 三、模式互斥规则
-
-`STRATEGY` 只有两个值，两者写同一批键时必须互斥：
-
-| 场景 | 规则 |
-|---|---|
-| 智能模式（`smart`） | 限频专属项（`CPU_PCT_*` 的批量修改、`BIG_MIN`、`CPU_MIN_LOCK`）**置灰只读** |
-| 限频模式（`cap`） | 智能专属项（`FSM_*`、`TH_*`、`WARM~VETO`）**置灰只读** |
-| 全局配置 | 两种模式都可改 |
-
-实现方式：页面渲染时判断 `store.conf.STRATEGY === 'smart'`，把 `disabled` 传给 `cfgSwitch` / `cfgSlider` / `advSlider`，置灰并加 `.offrow`。
-
----
-
-## 四、「使用场景」的语义
-
-- 只有两个作者预设：`sav`（省电）、`bal`（均衡）。
-- 点预设调用 `api.sh preset_apply <sav|bal>`，一次性写 `CPU_PCT_*`、`GPU_PCT`、`SUPPRESS`、`SUP_STYLE`、`TH_*` 等。
-- 用户手动改动任意一簇上限后，`sceneOf()` 匹配不到预设，自动显示「自定义」——**自定义不是按钮，是推断出来的状态**。
-- 不再提供「性能」档（全部 100%），需要时手动把滑杆拉满即可。
-
----
-
-## 五、提交前检查清单
-
-```
-[ ] 新增的键：socfreqd.c 里有 cfg_get + 实际逻辑？没有就置灰
-[ ] 删除的 UI 项：核心是否已固定默认、不再读 conf？
-[ ] 同一个键是否只出现在一个页面的渲染函数里？（rg "<KEY>" webroot/index.html）
-[ ] 改了 socfreqd.c：是否重新编译 aarch64 二进制并替换模块里的 socfreqd？
-[ ] 改了 index.html：是否重新打模块包？App 的 assets 是构建时同步的，必须重编 APK
-[ ] 页面标题、返回按钮：能否用系统返回手势回到上一级？
-[ ] 深浅色：新增颜色是否用了 CSS 变量而不是硬编码？
-```
-
-检查命令：
+- 核对每个变更键的核心读取、真实写入、能力限制和唯一手动编辑位置。检查旧路由、系统返回、双风格与中英文，重点确认恢复不会重复提交。
+- 从本仓库根目录使用 Gradle；`:app` 和 `:couiui` 为同级模块。独立预览版不包含核心，不依赖旧 WebUI 资产。
 
 ```sh
-# 键是否只在一处出现
-rg -n "CPU_PCT_BIG" webroot/index.html
-
-# 核心是否读取某个键
-rg -n 'cfg_get\("LIMITER"' src/socfreqd.c
-
-# 核心是否已固定某键（在「UI 已移除的功能」段内）
-rg -n "UI 已移除的功能" -A 30 src/socfreqd.c
+sh gradlew --no-daemon -PsocPreview=true :app:testDebugUnitTest :app:assembleDebug
 ```
 
----
-
-## 六、构建与发布
-
-```bash
-# 1) 核心（改过 socfreqd.c 才需要）
-gcc -static -O2 -std=gnu11 -I tools/musl_shim \
-  -o socfreqd src/socfreqd.c src/adapt.c src/appinfo.c src/icon.c \
-  tools/musl_shim/prop_shim.c -lpthread -lm -lz
-
-# 2) 模块包（WebUI + 核心）
-zip -qr soc_module.zip module.prop service.sh customize.sh uninstall.sh \
-  action.sh post-fs-data.sh socfreq.conf games.txt app_modes.conf \
-  app_categories.conf vendors.txt socfreqd webroot scripts adapt META-INF \
-  LICENSE NOTICE.md
-
-# 3) App（WebUI 在 assets 里，必须重编）
-cd app && ./gradlew assembleRelease
-```
-
-**App 与模块的关系**：仓库根 `webroot/` 是唯一界面来源，`:app:syncWebUi` 只同步页面和图片。App 调用已安装模块根目录的 `api.sh`，不附带核心或安装脚本，也不在启动时解除暂停。模块 ZIP 与 APK 应同步构建；用 `src/test_apk_parity.py` 验证 APK 内的页面字节。
+发布与签名见 [README](../README.md)。

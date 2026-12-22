@@ -9,7 +9,7 @@ import kotlin.math.*
 
 /** 底栏是唯一的悬浮层。四个实际的原生页签继续负责点击、键盘和无障碍操作。 */
 internal class LiquidDock(private val ui:MainActivity):LinearLayout(ui){
-    private val tabs=mainTabs.map { it.title to it.icon }
+    private val tabs=mainTabs.mapIndexed { i, tab -> ui.tabTitle(i) to tab.icon }
     private val d=resources.displayMetrics.density
     private val glass=ui.glass
     val bleed=if(glass)ui.dp(14) else 0

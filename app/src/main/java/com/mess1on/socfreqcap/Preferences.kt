@@ -51,7 +51,7 @@ private fun MainActivity.appearance(){
     val accents=listOf("海湾蓝","松石绿","鸢尾紫")
     section("界面风格")
     stylePicker()
-    section("色彩与背景")
+    section(getString(R.string.ia_colors))
     card {
         row(this,"显示模式",value=labels[at],icon="sun"){
             choose("显示模式",labels,at){prefs.edit().putString("scheme",scheme[it]).apply();redress()}
@@ -60,7 +60,6 @@ private fun MainActivity.appearance(){
         row(this,"强调色",value=accents[idx],icon="spark",tint=accent){
             choose("强调色",accents,idx){prefs.edit().putInt("color",it).apply();redress()}
         }
-        row(this,"自定义背景","本机图片 · 取景与模糊",paper.state?.style?.target?.title?:"默认","photo", link = true){paper.open()}
     }
     section("动效")
     card {
@@ -133,7 +132,7 @@ private fun MainActivity.manage(){
                 if(raw.length>40000 || lines.size !in 1..300 || keys.distinct().size!=keys.size || keys.any{it !in conf||!it.matches(Regex("[A-Z][A-Z0-9_]*"))} || lines.any{'=' !in it})toast("存在重复、未知或格式不符的配置项")
                 else {
                     val selected=if(restrictedCpu) lines.filter {
-                        status.restrictedConfigAllowed(it.substringBefore('='),it.substringAfter('=')) &&
+                        status.restrictedImportAllowed(it.substringBefore('='),it.substringAfter('=')) &&
                             (it!="FAS_ENABLED=1" || "FAS_OBSERVE=1" in lines || conf["FAS_OBSERVE"]=="1")
                     } else lines
                     val notice=if(restrictedCpu) "仅导入${if(downOnlyCpu) "本机各簇 CPU Max、" else ""}GPU 和通用设置。已跳过 ${lines.size-selected.size} 项。" else "将替换对应参数，可能改变调度模式和已授权策略。建议先导出备份。"
@@ -151,8 +150,8 @@ private fun MainActivity.manage(){
         }
     }
 }
-internal fun MainActivity.drawSettings(){
-    when(route){
+internal fun MainActivity.drawSettings(destination: String){
+    when(destination){
         "theme"->appearance()
         "wallpaper"->drawWallpaper()
         "logs"->logsPage()
@@ -177,10 +176,16 @@ internal fun MainActivity.drawSettings(){
                     gravity=Gravity.CENTER
                 },lp().apply{topMargin=dp(4)})
             }
-            section("应用设置")
+            section(getString(R.string.ia_appearance))
             card {
-                row(this,"设置","常规偏好与权限",icon="gear", link = true){go("settings","设置")}
-                row(this,"主题设置","配色、壁纸与动效",icon="sun", link = true){go("theme","主题设置")}
+                row(this,getString(R.string.ia_theme),getString(R.string.ia_theme_hint),icon="sun",link=true){go("theme",getString(R.string.ia_appearance))}
+                row(this,"自定义背景",if(paper.state==null)"未设置" else "已设置",icon="photo", link = true){paper.open()}
+            }
+            section(getString(R.string.ia_device))
+            card {
+                row(this,"游戏识别",icon="shield", link = true){go("access","游戏识别")}
+                row(this,"守护与配置","运行控制、备份和恢复",icon=if(coui)"power" else "sliders", link = true){go("manage","守护与配置")}
+                row(this,getString(R.string.ia_logs),icon="log",link=true){go("logs",getString(R.string.ia_logs))}
             }
             section("版本")
             card {
@@ -205,21 +210,6 @@ internal fun MainActivity.drawSettings(){
                     val bitmap=android.graphics.BitmapFactory.decodeResource(resources,src)
                     if(bitmap!=null)emitCoui(Picture(bitmap.asImageBitmap(),"$name 收款码",244))
                 }else card{addView(ImageView(this@drawSettings).apply{setImageResource(src);contentDescription="$name 收款码";scaleType=ImageView.ScaleType.FIT_CENTER},lp(-1,dp(244)).apply{topMargin=dp(12);bottomMargin=dp(12)})}
-            }
-        }
-        "settings"->{
-            section("外观")
-            card {
-                row(this,"主题设置",value=if(dark)"深色" else "浅色",icon="sun", link = true){go("theme","主题设置")}
-                row(this,"自定义背景",if(paper.state==null)"未设置" else "已设置",icon="photo", link = true){paper.open()}
-            }
-            section("常规与权限")
-            card {
-                row(this,"游戏识别",icon="shield", link = true){go("access","游戏识别")}
-                row(this,"后台与休眠",icon="moon", link = true){go("sleep","后台与休眠")}
-                row(this,"AI 调节额度",value=guestUsage.text(),icon="chart", link = true){go("quota","AI 调节额度")}
-                row(this,"守护与配置","运行控制、备份和恢复",icon=if(coui)"power" else "sliders", link = true){go("manage","守护管理")}
-                row(this,"运行日志",icon="log", link = true){go("logs","运行日志")}
             }
         }
     }

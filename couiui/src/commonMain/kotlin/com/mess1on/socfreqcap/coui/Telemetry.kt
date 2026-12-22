@@ -10,6 +10,7 @@ import io.github.suqi8.coui.kmp.basic.BasicComponent
 import io.github.suqi8.coui.kmp.basic.Card
 import io.github.suqi8.coui.kmp.basic.CardListGroup
 import io.github.suqi8.coui.kmp.basic.LinearProgressIndicator
+import io.github.suqi8.coui.kmp.basic.ProgressIndicatorDefaults
 import io.github.suqi8.coui.kmp.basic.Text
 import io.github.suqi8.coui.kmp.theme.COUITheme
 import org.jetbrains.compose.resources.stringResource
@@ -52,7 +53,6 @@ internal fun ReadoutItem(item: Readout, modifier: Modifier = Modifier) {
     BasicComponent(
         title = localized(item.label),
         modifier = modifier,
-        onClick = item.click,
         endActions = {
             Text(
                 text = item.amount,
@@ -61,7 +61,14 @@ internal fun ReadoutItem(item: Readout, modifier: Modifier = Modifier) {
             )
         },
         bottomAction = {
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), progress = item.fraction.coerceIn(0f, 1f))
+            val scheme = COUITheme.colorScheme
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(), height = 7.dp,
+                progress = item.fraction.coerceIn(0f, 1f),
+                colors = ProgressIndicatorDefaults.progressIndicatorColors(
+                    foregroundColor = if (item.gpu) scheme.green else scheme.primary,
+                ),
+            )
         },
     )
 }

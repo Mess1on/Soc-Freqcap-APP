@@ -42,6 +42,9 @@ internal fun localized(text: String): String {
         "本地省电方案" -> Res.string.kin_merge_save
         "按已核实的 CPU / GPU 频域预览" -> Res.string.kin_merge_fields
         "只读取你选择的应用，不发送应用列表" -> Res.string.kin_merge_privacy
+        "概览" -> Res.string.shell_home
+        "调控" -> Res.string.shell_features
+        "我的" -> Res.string.shell_about
         "首页" -> Res.string.r3_home
         "功能" -> Res.string.r3_features
         "应用策略" -> Res.string.r3_app_rules
@@ -1452,7 +1455,7 @@ private fun label22(text: String): StringResource? = when (text) {
     "短窗 PID 反馈" -> Res.string.biz_policy_game_status_short_window_pid_feedback
     "调度模式或负载状态未确认，请刷新策略。" -> Res.string.biz_profile_rules_scheduling_mode_or_load_state_unconfirmed_refresh
     "返回" -> Res.string.biz_main_activity_back
-    "这里设置的是天花板。要单独调整某一档，进入下方的智能目标。" -> Res.string.biz_frequency_page_these_are_upper_limits_to_tune_a
+    "这里设置全局上限。单独调整某一档，请前往「调控 → 智能策略 → 智能目标」。" -> Res.string.biz_frequency_page_these_are_upper_limits_to_tune_a
     "选填 · 不要填写个人信息" -> Res.string.biz_kin_studio_optional_avoid_personal_information
     "逐核硬件峰频" -> Res.string.biz_policy_cap_per_core_hardware_peak
     "频点未确认" -> Res.string.biz_profile_page_frequency_steps_unconfirmed

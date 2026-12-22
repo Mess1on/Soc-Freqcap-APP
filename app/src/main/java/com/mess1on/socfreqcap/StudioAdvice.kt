@@ -92,7 +92,7 @@ internal fun MainActivity.studioReview(s:StudioState){
                     if(draft==null){
                         s.message=if(result.isFailure) "建议格式或授权范围不匹配，未写入。" else "无需变更或建议超出保护范围，未写入。"
                         back()
-                    } else { back(); go("ai_preview","参数预览") }
+                    } else go("ai_preview","参数预览")
                 }
             }
         }
@@ -145,7 +145,7 @@ internal fun MainActivity.studioPreview(s:StudioState){
                     st.learningMatches(cfg) -> "学习参数已保存，守护读回一致。"
                     else -> "学习参数已保存，尚未确认守护加载。请稍后刷新。"
                 }
-                while(route in listOf("ai_preview","ai_survey","ai_review") && history.size>1) back()
+                back()
             }
         }
     }

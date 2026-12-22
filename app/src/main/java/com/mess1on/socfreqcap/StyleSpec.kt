@@ -9,16 +9,18 @@ internal data class StyleSpec(val coui:Boolean,val dark:Boolean,val color:Int,va
     val outerDp=16
     val navGap get()=if(coui)0 else 12
     // 页面和分组不能使用同一种底色；不依赖投影也能分清边界。
-    val bg get()=if(coui)tone(0xfff0f1f2,0xff000000) else tone(0xfff2f5f9,0xff101216)
+    val bg get()=if(coui)tone(0xfff0f1f2,0xff000000) else tone(0xffedf3fa,0xff11151c)
     val bar get()=tone(0xfffafafa,if(coui)0xff1e1e1e else 0xff121212)
-    val card get()=if(coui)tone(0xffffffff,0xff1a1a1a) else tone(0xffffffff,0xff1d2026)
-    val edgeLight get()=tone(0x28446282,0x54ffffff)
-    val edgeShade get()=tone(0x40364f72,0x2effffff)
-    val innerGlow get()=tone(0xfaffffff,0x17ffffff)
+    val card get()=if(coui)tone(0xffffffff,0xff1a1a1a) else tone(0xe8fbfdff,0xe51d232b)
+    val edgeLight get()=if(coui)tone(0x28446282,0x54ffffff) else tone(0x66ffffff,0x55ffffff)
+    val edgeShade get()=if(coui)tone(0x40364f72,0x2effffff) else tone(0x330b2848,0x44000000)
+    val innerGlow get()=if(coui)tone(0xfaffffff,0x17ffffff) else tone(0x99ffffff,0x33ffffff)
     val shadowTint get()=tone(0xff405677,0xff000000)
     val text get()=tone(0xff191919,0xffe8e8e8)
     val secondary get()=tone(0xff686868,0xffababab)
     val error get()=if(coui)tone(0xffd43225,0xffff6c61) else tone(0xffac273d,0xffffa69b)
+    val gpuTrack get()=tone(0xff159d88,0xff60dcc5)
+    val activeText get()=if(color==0)tone(0xff005eb9,0xff87c5ff) else tint
     val switchOn get()=if(coui)tint else tone(0xff34c759,0xff30d158)
     val switchWidth get()=if(coui)44 else 64
     val switchHeight get()=if(coui)24 else 28

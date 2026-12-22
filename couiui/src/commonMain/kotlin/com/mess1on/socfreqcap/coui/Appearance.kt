@@ -19,7 +19,6 @@ import io.github.suqi8.coui.kmp.blur.isRuntimeShaderSupported
 import io.github.suqi8.coui.kmp.layout.DialogButtonBar
 import io.github.suqi8.coui.kmp.layout.DialogButtonBarAction
 import io.github.suqi8.coui.kmp.overlay.OverlayDialog
-import io.github.suqi8.coui.kmp.preference.ArrowPreference
 import io.github.suqi8.coui.kmp.preference.OverlayDropdownPreference
 import io.github.suqi8.coui.kmp.preference.PreferenceCategory
 import io.github.suqi8.coui.kmp.preference.SwitchPreference
@@ -44,7 +43,6 @@ fun CouiAppearance(
     onChange: (Appearance) -> Unit,
     onBack: () -> Unit,
     onLiquid: () -> Unit,
-    onWallpaper: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var confirm by rememberSaveable { mutableStateOf(false) }
@@ -111,7 +109,6 @@ fun CouiAppearance(
                         onSelectedIndexChange = { onChange(state.copy(accent = it)) },
                     )
                 }
-                item { ArrowPreference(title = stringResource(Res.string.ap_wallpaper), onClick = onWallpaper) }
             }
         }
         item(key = "motion") {

@@ -70,7 +70,7 @@ internal fun MainActivity.kinHome(s: KinSession) {
     }
     note(if(kind=="state") "每次最多 5 个百分点。持续高载不提频，游戏交还系统。" else "只改一个分类，不改名单。分类上限不能突破全局限制。")
     if (s.message.isNotBlank()) note(s.message)
-    if (!pSmart) note("状态和分类仅在智能调度生效后可调。请先在「功能 → 调度模式」切换，再回来读取。")
+    if (!pSmart) note(getString(R.string.ia_kin_only))
     if (t?.id in listOf("news", "audio")) note("新闻、音频需要配套模块支持，不会借用其他分类写入。")
     if (t != null) {
         val b = s.prepared

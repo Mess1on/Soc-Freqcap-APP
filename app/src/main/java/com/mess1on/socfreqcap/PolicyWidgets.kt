@@ -12,10 +12,11 @@ internal fun MainActivity.loadPolicyPreset() {
 }
 
 internal fun MainActivity.loadPolicyKernel() {
-    if(!ready)return
-    fetch("读取内核能力", { api("cores") + "\n---KT---\n" + api("ktune_info") }) { raw ->
-        policyData.kernel = raw.substringAfter("\n---KT---\n", "")
-        policyData.cores = fields(raw.substringBefore("\n---KT---\n"))
+    if (!ready || busy || route != "tuning") return
+    val data = policyData
+    data.kernel = ""
+    fetch("读取调速器参数", { api("ktune_info") }) { raw ->
+        data.kernel = raw
         render()
     }
 }

@@ -25,6 +25,7 @@ import io.github.suqi8.coui.kmp.interfaces.ExperimentalScrollBarApi
 import io.github.suqi8.coui.kmp.nav.core.NavDisplay
 import io.github.suqi8.coui.kmp.nav.core.NavDisplayEffects
 import io.github.suqi8.coui.kmp.nav.core.NavKey
+import io.github.suqi8.coui.kmp.nav.gesture.PredictiveBackHandler
 import io.github.suqi8.coui.kmp.nav.core.rememberNavBackStack
 import io.github.suqi8.coui.kmp.nav.transition.NavTransitions
 import io.github.suqi8.coui.kmp.overlay.OverlayLoadingDialog
@@ -47,7 +48,6 @@ fun SocPanel(
     appearance: Appearance,
     onAppearance: (Appearance) -> Unit,
     onLiquid: () -> Unit,
-    onWallpaper: () -> Unit,
     panel: Panel?,
     dismiss: () -> Unit,
     message: Pair<Long, String>?,
@@ -124,9 +124,9 @@ fun SocPanel(
                     val page = live ?: retained[0] ?: return@entry
                     val active = page.id == current.last().id
                     val holder = rememberSaveableStateHolder()
-                    holder.SaveableStateProvider(page.route) {
+                    holder.SaveableStateProvider(page.paneKey) {
                         if (page.route == "theme") {
-                            CouiAppearance(prefs, onAppearance, page.onBack, onLiquid, onWallpaper)
+                            CouiAppearance(prefs, onAppearance, page.onBack, onLiquid)
                         } else {
                             ScreenPage(
                                 page, active, if (active) overlay else null, dismiss,
@@ -142,16 +142,15 @@ fun SocPanel(
 
 @Composable
 private fun Navigation(page: PageModel, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val titles = listOf(Res.string.shell_home, Res.string.shell_features, Res.string.shell_apps, Res.string.shell_about)
     FloatingNavigationBar(modifier = modifier) {
-        titles.forEachIndexed { index, title ->
+        page.tabLabels.forEachIndexed { index, title ->
             val glyph = NavGlyphs.items[index]
             FloatingNavigationBarItem(
                 selected = index == page.tab,
                 onClick = { onTab(index) },
                 icon = glyph.outline,
                 selectedIcon = glyph.filled,
-                label = stringResource(title),
+                label = title,
             )
         }
     }
@@ -169,7 +168,7 @@ private fun ScreenPage(
     task: String?,
     modifier: Modifier = Modifier,
 ) {
-    val homeSearch = page.route == "settings"
+    val homeSearch = page.route == "about" || page.route == "features"
     val searchable = homeSearch || page.search != null
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -190,6 +189,11 @@ private fun ScreenPage(
         if (results.isScrollInProgress) focus.clearFocus()
     }
     LaunchedEffect(query) { if (searching) results.scrollToItem(0) }
+    // An in-page step consumes back before NavDisplay starts sliding the owner off screen.
+    PredictiveBackHandler(
+        enabled = active && page.backWithinPage && !searching && panel == null && !busy,
+        onProgress = { events -> events.collect { } }, onCommit = page.onBack, onCancel = {},
+    )
     val showBar = page.root && !searching
     CouiPageScaffold(
         title = localized(page.title),
@@ -200,11 +204,8 @@ private fun ScreenPage(
         topBarSearchState = if (searchable) search else null,
         snackbarHostState = snackbar,
         actions = {
-            page.onAi?.let { go ->
-                IconButton(onClick = go) { Icon(DeviceGlyphs.spark, stringResource(Res.string.shell_studio)) }
-            }
-            page.onAppearance?.let { go ->
-                IconButton(onClick = go) { Icon(COUIIcons.Theme, stringResource(Res.string.ap_title)) }
+            page.onControlSearch?.let { open ->
+                IconButton(onClick = open, enabled = !busy) { Icon(COUIIcons.Search, stringResource(Res.string.shell_controls_search)) }
             }
             page.onRefresh?.let { refresh ->
                 IconButton(onClick = refresh, enabled = !busy) { Icon(COUIIcons.Refresh, stringResource(Res.string.shell_refresh)) }
@@ -217,7 +218,11 @@ private fun ScreenPage(
                 expanded = searching,
                 onExpandedChange = { searching = it; if (!it) query = "" },
                 cancelText = stringResource(Res.string.ap_cancel),
-                label = stringResource(if (homeSearch) Res.string.shell_settings_search else Res.string.shell_search),
+                label = stringResource(when {
+                    page.route == "features" -> Res.string.shell_controls_search
+                    homeSearch -> Res.string.shell_settings_search
+                    else -> Res.string.shell_search
+                }),
                 onSearch = { focus.clearFocus() },
             )
         },
@@ -254,15 +259,21 @@ private fun ScreenPage(
 @Composable
 private fun settingsMatches(rows: List<Element>, query: String): List<Element> {
     val matches = mutableListOf<Element>()
+    var mode: Segments? = null
     val term = query.trim()
-    for (block in rows) if (block is Group) {
-        for (row in block.rows) if (row is Entry && row.enabled) {
+    for (block in rows) {
+        if (block is Segments && (term.isEmpty() || block.labels.any { it.contains(term, true) } ||
+                stringResource(Res.string.biz_policy_scheduling_mode).contains(term, true))) {
+            mode = block
+        }
+        if (block !is Group) continue
+        for (row in block.rows) if (row is Entry && row.enabled && row.click != null) {
             if (term.isEmpty() || localized(row.title).contains(term, true) || localized(row.summary).contains(term, true)) {
                 matches.add(row)
             }
         }
     }
-    return if (matches.isEmpty()) emptyList() else listOf(Group(matches))
+    return listOfNotNull(mode, if (matches.isEmpty()) null else Group(matches))
 }
 
 @Composable

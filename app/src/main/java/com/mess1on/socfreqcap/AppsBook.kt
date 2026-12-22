@@ -263,8 +263,9 @@ private fun MainActivity.commitBookScene(scene: String, packages: List<String>) 
     }
 }
 
-internal fun MainActivity.drawBook() {
-    when (route) {
+internal fun MainActivity.drawBook(destination: String) {
+    if (destination != "white") segments("apps" to R.string.ia_apps, "sleep" to R.string.ia_sleep, selected = destination)
+    when (destination) {
         "apps" -> drawAppsBook()
         "sleep" -> drawSleepBook()
         "white" -> drawWhiteBook()
@@ -285,7 +286,7 @@ private fun MainActivity.scanBook(b: BookUi) {
 private fun MainActivity.drawLocalApps(b: BookUi) {
     if (b.local.rows == null) scanBook(b)
     val local = b.local.rows.orEmpty()
-    val rows = b.index.apps(emptyList(), local, emptyMap(), b.query, "all")
+    val rows = b.index.apps(null, local, emptyMap(), b.query, "all")
     section("本机应用", when {
         b.local.loading -> "正在读取…"
         b.query.isBlank() -> "${local.size} 个"
@@ -307,23 +308,21 @@ private fun MainActivity.drawLocalApps(b: BookUi) {
             }
         }
     }
-    card { row(this, "深度睡眠", "查看白名单与休眠设置", icon="moon", link = true) { go("sleep", "深度睡眠") } }
 }
 
 private fun MainActivity.drawAppsBook() {
     val b = bookUi()
     if (!ready) return drawLocalApps(b)
     val entries = appsState.entries
-    appsState.installed = installed
-    val filtered = b.index.apps(entries, installed, b.labels, b.query, b.group)
+    val filtered = b.index.apps(entries, appsState.installed, b.labels, b.query, b.group)
     val shown = filtered.bookPage(b.limit)
 
-    section("应用场景", if (entries.isEmpty()) "未设置" else "${entries.size} 项")
+    section("应用场景", if (appsState.loaded) "${appsState.installed.size} 项" else "—")
     card {
         toggle(this, "画像自动匹配", "未显式设置的应用按系统识别归类", bookConfig("APP_PROFILE") == "1", bookWriteEnabled()) {
             commitBookConfig("APP_PROFILE", if (it) "1" else "0")
         }
-        if (restrictedCpu) row(this, "游戏与满血应用", if (downOnlyCpu) "仅撤回模块持有的 CPU / GPU 上限，交还系统调度。" else "GPU 交还系统，CPU 始终只读。旧相机 CPU 上限不生效。", icon = "game")
+        if (restrictedCpu) row(this, "游戏与满血应用", if (status.r4Fas()) "撤回日常 CPU / GPU 上限，参与游戏的 FAS 调频以读回为准。" else if (downOnlyCpu) "仅撤回模块持有的 CPU / GPU 上限，交还系统调度。" else "GPU 交还系统，CPU 始终只读。旧相机 CPU 上限不生效。", icon = "game")
         else toggle(this, "相机保持", "相机前台时按独立上限运行", bookConfig("CAMERA_HOLD") == "1", bookWriteEnabled()) {
             commitBookConfig("CAMERA_HOLD", if (it) "1" else "0")
         }
@@ -332,22 +331,21 @@ private fun MainActivity.drawAppsBook() {
             bookConfig("CAMERA_HOLD_PCT").toIntOrNull()?.coerceIn(40, 100) ?: 85,
             40..100, 1, "%", bookWriteEnabled()
         ) { commitBookConfig("CAMERA_HOLD_PCT", it.toString()) }
-        row(this, "深度睡眠", "息屏空闲与通知白名单", icon = "moon", link = true, action = { go("sleep", "深度睡眠") })
     }
 
-    val groups=listOf("all" to "全部应用","mode" to "手动档位")+availableBookScenes()
-    section("应用", if(demo)"示例" else if (installed.isEmpty()) "按需读取" else "${installed.size} 个已读取")
+    val groups=listOf("all" to "全部应用","mode" to "手动档位")+availableBookScenes().filterNot { it.first == "none" }
+    section("应用", if (appsState.loaded) "${filtered.size} / ${appsState.installed.size}" else "—")
     card {
         row(this,"按场景筛选",b.query.ifBlank { "可搜索应用名或包名" },groups.firstOrNull{it.first==b.group}?.second.orEmpty(),if(coui)"filter" else "layers"){
             choose("筛选场景",groups.map{it.second},groups.indexOfFirst{it.first==b.group}){i->b.group=groups[i].first;b.limit=30;render()}
         }
         row(
             this,
-            if (installed.isEmpty()) "读取已安装应用" else "刷新已安装应用",
+            "刷新已安装应用",
             "只读取应用名与包名，不改变配置",
             icon = "refresh",
             enabled = ready && !busy,
-            action = { loadApps() }
+            action = { appIcons.clear(); readBook() }
         )
         row(
             this,
@@ -366,7 +364,11 @@ private fun MainActivity.drawAppsBook() {
             row(this, "批量设置场景", "对已选应用一次写入，最多分批 300 个", value = "${b.selected.size}", icon = "sliders", enabled = bookWriteEnabled(), action = { chooseScene(b.selected.toList()) })
         }
         if (shown.isEmpty()) {
-            bodyText(this,if (b.query.isEmpty()) "暂无已设置场景。读取应用后可选择单个或多个应用。" else "没有匹配的应用")
+            bodyText(this, when {
+                !appsState.loaded && busy -> "正在读取应用场景"
+                b.query.isBlank() && b.group == "all" -> getString(R.string.ia_no_matches)
+                else -> getString(R.string.ia_empty)
+            })
         } else {
             shown.forEach { item -> bookAppRow(this, sceneBookItem(b, item)) }
             if (filtered.size > shown.size) row(this,"加载更多",value="${shown.size} / ${filtered.size}"){b.limit += 30;render()}
@@ -380,6 +382,7 @@ internal fun MainActivity.readBook() {
     val b = bookUi()
     b.fresh = ""
     var snapshot = SceneSnapshot()
+    var catalogue = emptyList<Pair<String, String>>()
     var ds: Fields = emptyMap()
     var white = emptyList<String>()
     var builtin: Fields = emptyMap()
@@ -387,6 +390,14 @@ internal fun MainActivity.readBook() {
     fetch("正在读取${if (target == "apps") "应用场景" else "深睡状态"}", {
         if (target == "apps") {
             snapshot = sceneSnapshot()
+            // Keep the module snapshot intact for edits. Only resolve names for local matches.
+            val presets = snapshot.entries.mapTo(hashSetOf()) { it.pkg }
+            val pm = packageManager
+            catalogue = pm.getInstalledApplications(0).mapNotNull { app ->
+                val pkg = app.packageName
+                if (pkg !in presets) return@mapNotNull null
+                pkg to runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault(pkg)
+            }
         } else {
             val raw = api("ds_get")
             ds = fields(raw).minus("white")
@@ -399,9 +410,8 @@ internal fun MainActivity.readBook() {
                     .associate { it.substringBefore('\t') to it.substringAfter('\t').trim() }
             }
         }
-        if (target != "sleep") {
-            val packages = if (target == "apps") snapshot.entries.map { it.pkg } else white
-            packages.filter { validPackage(it) && it !in labels }.take(150).forEach { pkg ->
+        if (target == "white") {
+            white.filter { validPackage(it) && it !in labels }.take(150).forEach { pkg ->
                 val name = runCatching {
                     packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString().trim()
                 }.getOrNull()
@@ -414,6 +424,8 @@ internal fun MainActivity.readBook() {
         if (target == "apps") {
             b.scenes = snapshot
             if (appsState.entries != snapshot.entries) b.selected.clear()
+            b.selected.retainAll(catalogue.mapTo(hashSetOf()) { it.first })
+            appsState.installed = catalogue
             appsState.entries = snapshot.entries
             appsState.loaded = true
         } else {
@@ -458,9 +470,9 @@ internal fun MainActivity.couiBookSearch(query: String): List<Element> {
             b.index.white(white, installed, b.labels, b.builtin, query).map { whiteBookItem(it).entry() }
         }
         "apps" -> if (ready) {
-            b.index.apps(appsState.entries, installed, b.labels, query, b.group).map { sceneBookItem(b, it).entry() }
+            b.index.apps(appsState.entries, appsState.installed, b.labels, query, b.group).map { sceneBookItem(b, it).entry() }
         } else {
-            b.index.apps(emptyList(), b.local.rows.orEmpty(), emptyMap(), query, "all").map {
+            b.index.apps(null, b.local.rows.orEmpty(), emptyMap(), query, "all").map {
                 BookItem(it.pkg, it.label).entry()
             }
         }

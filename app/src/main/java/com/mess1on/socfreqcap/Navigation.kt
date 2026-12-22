@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+package com.mess1on.socfreqcap
+
+/** A pane is a selection inside its owner, not another entry in either renderer. */
+private val steps = setOf("ai_pick", "ai_prompts", "ai_survey", "ai_review", "ai_preview", "ai_kin_review", "ai_kin_preview")
+internal fun restoredRoute(name: String) = when (name) {
+    in steps -> if (name.startsWith("ai_kin_")) "ai_kin" else "ai"
+    "settings" -> "about"
+    "policy" -> "features"
+    "cap" -> "cfg_freq"
+    "cfg_games" -> "fas"
+    else -> name
+}
+
+internal class Navigation {
+    private val stack = mutableListOf(roots.first().copy())
+    val history: List<Screen> get() = stack
+    val index get() = roots.indexOfFirst { it.name == stack.first().name }
+    private val current get() = stack.last()
+    val route get() = current.route
+    val args get() = current.param
+    val step get() = route in steps || (route == "quota" && current.name != "quota")
+    val backWithinPage get() = step || route in setOf("cfg_state", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
+
+    fun open(name: String, title: String = "", arg: String = "", position: Int = 0): Boolean {
+        val studio = current.name == "ai" || current.name == "ai_kin"
+        val next = if (studio && name in steps) name else restoredRoute(name)
+        val owner = when {
+            next in steps || (studio && next == "quota") -> current.name
+            else -> when (next) {
+                "sleep" -> "apps"
+                "cfg_limits" -> "cfg_freq"
+                "cfg_fas" -> "fas"
+                "cfg_threads" -> "threads"
+                "cfg_state" -> "smart"
+                "cfg_category" -> "categories"
+                "cfg_learn", "cfg_temp" -> "smart_settings"
+                else -> next
+            }
+        }
+        val pane = if (next == owner) "" else next
+        if (owner == current.name) {
+            // Keep the exact page object (StudioState and profile sessions bind to it).
+            val param = if (studio && pane.isNotEmpty()) current.param else arg
+            if (pane == current.pane && param == current.param) return false
+            if (current.pane.isEmpty()) current.y = position
+            current.pane = pane
+            current.param = param
+            return true
+        }
+        val root = roots.firstOrNull { it.name == owner }
+        if (root != null) {
+            stack.clear()
+            stack.add(root.copy(pane = pane))
+            return true
+        }
+        val parent = when (owner) {
+            "wallpaper" -> "about"
+            "white" -> "sleep"
+            else -> stack.first().route
+        }
+        if (stack.first().route != parent) open(parent)
+        else if (stack.size == 1) current.y = position
+        val page = Screen(owner, title, arg, pane = pane)
+        if (stack.size == 1) stack.add(page) else stack[1] = page
+        return true
+    }
+
+    fun back(): Boolean {
+        when {
+            backWithinPage -> {
+                if (!step) current.param = ""
+                current.pane = ""
+            }
+            stack.size == 2 -> stack.removeAt(1)
+            else -> return false
+        }
+        return true
+    }
+}

@@ -57,15 +57,15 @@ private class TabLayers(private val ui:MainActivity,private val d:Float){
     private val box=RectF();private val row=RectF();private val clip=Path()
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tint=Paint().apply{colorFilter=PorterDuffColorFilter(ui.accent,PorterDuff.Mode.SRC_IN)}
-    private val material=alphaOf(if(ui.dark)0xff121212.toInt() else 0xfffafafa.toInt(),.4f)
+    private val material=alphaOf(ui.surface,if(ui.dark).36f else .28f)
     private val margin=ceil(24*d).toInt()
     private var panelScale=1f;private var offset=0f;private var glow=0f;private var focus=0f
     private var cellW=0;private var cellH=0
     private var oldT=-1f
     private val shadow=DockShadow(d)
     init{
-        val vivid=RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(1.5f)}))
-        blur.setRenderEffect(RenderEffect.createBlurEffect(8*d,8*d,vivid,Shader.TileMode.CLAMP))
+        val vivid=RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(1.28f)}))
+        blur.setRenderEffect(RenderEffect.createBlurEffect(4*d,4*d,vivid,Shader.TileMode.CLAMP))
     }
     fun release(){nodes.forEach{it.discardDisplayList()}}
     private inline fun RenderNode.record(w:Int,h:Int,draw:(Canvas)->Unit){
@@ -148,7 +148,7 @@ private class TabLayers(private val ui:MainActivity,private val d:Float){
         combined.record(tw,th){g->
             g.translate(tw*.5f,th*.5f);g.scale(tw/pill.width(),th/pill.height())
             g.translate(-pill.centerX(),-pill.centerY())
-            val s=g.save();g.translate(-margin-offset,-margin.toFloat());g.drawRenderNode(source);g.restoreToCount(s)
+            val s=g.save();g.translate(-margin-offset,-margin.toFloat());g.drawRenderNode(blur);g.restoreToCount(s)
             g.translate(row.left,row.top);g.drawRenderNode(tabs)
         }
     }
@@ -161,9 +161,9 @@ private class TabLayers(private val ui:MainActivity,private val d:Float){
         val s=c.save();c.translate(pill.left,pill.top);c.scale(pill.width()/w,pill.height()/h)
         shadow.outer(c,w,h,t);mask(c,w,h)
         c.drawRenderNode(combined)
-        c.drawColor(alphaOf(if(ui.dark)Color.WHITE else Color.BLACK,.10f*(1-t)))
+        c.drawColor(alphaOf(ui.accent,(if(ui.dark).18f else .10f)*(1-t)))
         c.drawColor(alphaOf(Color.BLACK,.03f*t))
-        shadow.highlight(c,w,h,t);shadow.inner(c,w,h,t)
+        shadow.highlight(c,w,h,.5f+.5f*t);shadow.inner(c,w,h,t)
         c.restoreToCount(s)
     }
 }

@@ -257,7 +257,7 @@
     <string name="biz_frequency_page_save_or_discard_changes_then_return_to">保存或撤销后再回来选择频点</string>
     <string name="biz_frequency_page_frequency_cap_policy">限频策略</string>
     <string name="biz_frequency_page_mode_not_loaded_yet_refresh_to_continue">模式尚未载入，请刷新。</string>
-    <string name="biz_frequency_page_these_are_upper_limits_to_tune_a">这里设置的是天花板。要单独调整某一档，进入下方的智能目标。</string>
+    <string name="biz_frequency_page_these_are_upper_limits_to_tune_a">这里设置全局上限。单独调整某一档，请前往「调控 → 智能策略 → 智能目标」。</string>
     <string name="biz_frequency_page_powerd_freqcap_is_also_running_controllers_may">检测到 powerd_freqcap 也在运行。多控制器可能相互覆盖，本应用不会自动停用它。</string>
     <string name="biz_frequency_page_no_frequency_domains_found_check_the_module">未读到频率域，请核对模块版本和运行状态。</string>
     <string name="biz_frequency_page_select_frequency">选择频点</string>

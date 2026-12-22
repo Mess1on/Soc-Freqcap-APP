@@ -50,14 +50,14 @@ internal class BackgroundEditor(private val ui:MainActivity){
             }
         }
     }
-    fun restore(bundle:Bundle?){
-        picking=bundle?.getBoolean("paper.pick")==true
-        val returnToEditor=picking || bundle?.getBoolean("paper.editor")==true
-        if(returnToEditor && !editing){
-            ui.index=roots.indexOfFirst { it.name=="about" }
-            ui.history=wallpaperStack(bundle?.getBoolean("paper.settings")==true, bundle?.getBoolean("paper.theme")==true)
-            ui.render(false)
-        }
+    fun restoreEditor(bundle: Bundle): Boolean {
+        picking = bundle.getBoolean("paper.pick")
+        if (!picking && !bundle.getBoolean("paper.editor")) return false
+        // Older snapshots also contain paper.settings / paper.theme. Neither is a parent now.
+        open()
+        return true
+    }
+    fun restore(){
         task("读取背景",{PaperStore.load(context,lowRam)}){loaded->
             state=loaded
             if(editing && draft==null)draft=loaded
@@ -70,10 +70,6 @@ internal class BackgroundEditor(private val ui:MainActivity){
     private var waiting:android.net.Uri?=null
     fun saveInstance(out:Bundle){
         out.putBoolean("paper.pick",picking);out.putBoolean("paper.editor",editing)
-        if(editing){
-            out.putBoolean("paper.settings",ui.history.any { it.name=="settings" })
-            out.putBoolean("paper.theme",ui.history.any { it.name=="theme" })
-        }
     }
     fun open(){
         draft=state;dirty=false

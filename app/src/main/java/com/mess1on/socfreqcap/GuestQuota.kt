@@ -37,7 +37,7 @@ internal fun MainActivity.queryGuestQuota(){
         main.post {
             if(isFinishing || isDestroyed)return@post
             updateUsage(response,stamp)
-            if(started && !busy && modal==null && route in listOf("quota","settings","ai"))render()
+            if(started && !busy && modal==null && route in listOf("quota","ai","ai_kin"))render()
         }
     }
 }
@@ -51,6 +51,6 @@ internal fun MainActivity.drawGuestQuota(){
     note("学习参数、策略、分类、画像和单应用共用免登录额度。按本机安装时生成的随机标识计次，不需要账号，也不读取硬件序列号。")
     note("本机问答不占次数。连接模块后才能读取真实配置并调节。")
     button("进入 AI 调节",!busy){
-        if(history.getOrNull(history.lastIndex-1)?.name=="ai")back() else go("ai","AI 调节")
+        if(history.last().name in listOf("ai","ai_kin"))back() else go("ai","AI 调节")
     }
 }

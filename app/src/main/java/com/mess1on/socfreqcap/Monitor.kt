@@ -79,14 +79,13 @@ internal fun MainActivity.drawMonitor(){
                 row(this,"请求 → 目标",value=mhz(read.requestedHz)+" → "+mhz(read.targetHz))
             }
             if(read.competitor)bodyText(this,"检测到 powerd_freqcap 正在运行，请检查是否同时接管 GPU。",13,muted)
-            if(restrictedCpu)row(this,"设置 GPU 上限","游戏与满血应用交还系统",icon="sliders", link = true){go("cfg_freq",frequencyTitle,"GPU")}
         }
         if (capOnly && !restrictedCpu) card {
             row(this, "WALT CAP", "不切换调速器，不改变节点权限", s.waltSummary(), "cpu")
             row(this, "游戏与满血应用", value = "交还系统", icon = "game")
         }
         note(when {
-            downOnlyCpu -> "目标由守护上报。Max / Min 为实际上下限，Cur 是当前频率。Max 已相等或更低时不回升；游戏和满血仅撤回模块持有的限制。"
+            downOnlyCpu -> "目标由守护上报。Max / Min 为实际上下限，Cur 是当前频率。Max 已相等或更低时不回升；游戏和满血撤回模块持有的日常限制。"
             restrictedCpu -> "Max 和 Min 是系统上下限，Cur 是当前频率。GPU 显示上限读回，不是瞬时频率。"
             else -> "上限不是实时频率。温控和系统策略都可能影响读回。"
         })
@@ -101,7 +100,6 @@ internal fun MainActivity.drawMonitor(){
         row(this,"实时最高频率",value=if(peak!="—")peak+" GHz" else "—",icon="gauge")
         row(this,"前台应用",s["fg"]?.takeUnless{it=="-"}?:"暂无识别结果",icon="app")
         row(this,"六态判定",value=if(live)names.getOrNull(s.number("fsm").toInt())?:"待确认" else "未生效",icon="layers")
-        row(this,"上限明细",icon="sliders", link = true){go("readback","上限明细")}
     }
     section("传感器")
     card {
@@ -112,6 +110,14 @@ internal fun MainActivity.drawMonitor(){
     }
     section("游戏与帧率")
     card {
-        row(this,"FAS",value=if(capOnly) (if(s["fas_mode"]=="1") "仅观察" else "已关闭") else if(s.inFas())"调频中" else if(s["fas_pending"]=="1")"待恢复" else "未确认接管",icon="game", link = true){go("fas",if(capOnly)"FAS 帧率观察" else "FAS 帧感调频")}
+        row(this,"FAS",value=when {
+            !s.running() -> "未确认接管"
+            !s.canReportFas() -> if(s["fas_mode"]=="1") "仅观察" else "已关闭"
+            s.inFas() -> "调频中"
+            s["fas_pending"]=="1" || s["fas_state"]=="pending" -> "待恢复"
+            s["fas_mode"]=="0" -> "已关闭"
+            s["fas_state"]=="observe" && s["fas_effective"]=="0" -> "仅观察"
+            else -> "未确认接管"
+        },icon="game")
     }
 }

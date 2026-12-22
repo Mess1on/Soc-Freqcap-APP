@@ -9,7 +9,7 @@ class TabsTest {
     @Test fun couiOutlineAndFillKeepTheSameGeometry() {
         val items = com.mess1on.socfreqcap.coui.NavGlyphs.items
         assertEquals(mainTabs.size, items.size)
-        for (pair in items.take(3)) {
+        for (pair in items) {
             val idle = pair.outline.root.map { it as androidx.compose.ui.graphics.vector.VectorPath }
             val active = pair.filled.root.map { it as androidx.compose.ui.graphics.vector.VectorPath }
             assertTrue(idle.isNotEmpty())
@@ -21,23 +21,105 @@ class TabsTest {
         val tracks = items[1].outline.root.first() as androidx.compose.ui.graphics.vector.VectorPath
         val heights = tracks.pathData.filterIsInstance<androidx.compose.ui.graphics.vector.PathNode.MoveTo>()
             .map { it.y }.distinct()
-        assertEquals(listOf(7f, 17f), heights)
+        assertEquals("PersonOutline", items[3].outline.name)
+        assertEquals(listOf(7f,17f), heights)
         assertEquals(3, items[1].filled.root.count()) // 一组轨道和两个旋钮
     }
     @Test fun routesLabelsAndIconsShareOneOrder(){
         assertEquals(listOf("home","features","apps","about"), mainTabs.map { it.route })
-        assertEquals(listOf("首页","功能","应用","关于"), mainTabs.map { it.title })
-        assertEquals(listOf("gauge","app","app","info"), mainTabs.map { it.icon })
-        assertEquals(mainTabs.map { it.title },roots.map { it.title })
-        assertEquals(mainTabs.map { it.route },roots.map { it.name })
+        assertEquals(listOf("概览","调控","应用","我的"), mainTabs.map { it.title })
+        assertEquals(listOf("gauge","sliders","app","person"), mainTabs.map { it.icon })
+        assertEquals(listOf(R.string.ia_home, R.string.ia_features, R.string.ia_apps, R.string.ia_about), mainTabs.map { it.label })
     }
-    @Test fun wallpaperPickerRebuildsTheActualParents(){
-        fun path(settings:Boolean,theme:Boolean)=wallpaperStack(settings,theme).map { it.name }
-        assertEquals(listOf("about","theme","wallpaper"),path(false,true))
-        assertEquals(listOf("about","settings","wallpaper"),path(true,false))
-        assertEquals(listOf("about","settings","theme","wallpaper"),path(true,true))
-        assertEquals(path(false,true),path(false,false))
-        assertNotSame(roots.last(),wallpaperStack(true,true).first())
+    @Test fun legacyRoutesAndRepeatedJumpsStayWithinTwoScreens() {
+        val nav = Navigation()
+        nav.open("settings")
+        assertEquals("about", nav.route)
+        nav.open("theme")
+        nav.open("wallpaper")
+        assertEquals(listOf("about", "wallpaper"), nav.history.map { it.name })
+        assertNotSame(roots.last(), nav.history.first())
+        assertTrue(nav.back())
+        assertEquals("about", nav.route)
+        nav.open("policy")
+        assertEquals("features", nav.route)
+        assertEquals(1, nav.history.size)
+        nav.open("cap", arg = "GPU", position = 91)
+        assertEquals("cfg_freq", nav.route)
+        assertEquals("GPU", nav.args)
+        assertFalse(nav.open("cfg_freq", arg = "GPU"))
+        for ((pane, owner) in listOf("cfg_limits" to "cfg_freq", "cfg_fas" to "fas",
+            "cfg_threads" to "threads", "cfg_learn" to "smart_settings", "cfg_temp" to "smart_settings")) {
+            nav.open(pane)
+            assertEquals(listOf("features", owner), nav.history.map { it.name })
+            assertEquals(pane, nav.route)
+        }
+        nav.back()
+        assertEquals("features", nav.route)
+        assertEquals(91, nav.history.first().y)
+    }
+    @Test fun advancedRowsReturnToTheMatchingControls() {
+        for ((owner, pane) in listOf("fas" to "cfg_fas", "threads" to "cfg_threads")) {
+            val nav = Navigation()
+            nav.open("features")
+            nav.open(if (owner == "fas") "cfg_games" else owner)
+            assertEquals(owner, nav.route)
+            nav.open(pane)
+            assertTrue(nav.backWithinPage)
+            nav.back()
+            assertEquals(owner, nav.route)
+            nav.back()
+            assertEquals("features", nav.route)
+        }
+    }
+    @Test fun selectedEditorsReturnToTheirOwnList() {
+        val nav = Navigation()
+        nav.open("features")
+        for ((pane, arg, owner) in listOf(Triple("cfg_state", "HEAVY", "smart"), Triple("cfg_category", "video", "categories"))) {
+            nav.open(pane, arg = arg)
+            assertEquals(arg, nav.args)
+            assertEquals(owner, nav.history.last().name)
+            nav.back()
+            assertEquals(owner, nav.route)
+            assertEquals("", nav.args)
+        }
+        nav.open("sleep")
+        assertEquals(listOf("apps"), nav.history.map { it.name })
+        nav.open("white")
+        assertEquals(2, nav.history.size)
+        nav.back()
+        assertEquals("sleep", nav.route)
+        nav.back()
+        assertEquals("apps", nav.route)
+        nav.open("white")
+        assertEquals(listOf("sleep", "white"), nav.history.map { it.route })
+        assertFalse(nav.backWithinPage)
+        nav.back()
+        assertTrue(nav.backWithinPage)
+    }
+    @Test fun wizardStepsPreserveIdentityAndNeverRestorePendingSubmissions() {
+        for (owner in listOf("ai", "ai_kin")) {
+            val nav = Navigation()
+            nav.open("apps")
+            val arg = if (owner == "ai") "test.app" else "state:light"
+            nav.open(owner, arg = arg)
+            val page = nav.history.last()
+            for (step in listOf("ai_pick", "ai_prompts", "ai_survey", "${owner}_review", "${owner}_preview")) {
+                assertTrue(nav.open(step))
+                assertTrue(nav.backWithinPage)
+                assertSame(page, nav.history.last())
+                assertEquals(2, nav.history.size)
+                assertEquals(step, nav.route)
+                assertEquals(arg, nav.args)
+            }
+            assertEquals(owner, restoredRoute(nav.route))
+            nav.back()
+            assertEquals(owner, nav.route)
+            assertFalse(nav.backWithinPage)
+            assertEquals(arg, nav.args)
+            nav.back()
+            assertEquals("apps", nav.route)
+        }
     }
     @Test fun actionsStayScopedToTheirPages(){
         assertEquals(RefreshAction.BOOK,refreshAction(mainTabs[2].route,false,true,false))
@@ -49,30 +131,33 @@ class TabsTest {
         assertEquals(RefreshAction.BOOK,refreshAction("apps",false,true,false))
     }
     @Test fun fullAndLimitedFeaturesStayReachableWithoutNewRootTabs(){
-        val core=setOf("policy","apps","smart","cfg_freq","monitor","energy","readback",
-            "cap","ai_profiles","categories","global","fas","sleep")
+        val core=setOf("ai","policy","smart","smart_settings","categories","ai_profiles","monitor","energy",
+            "cfg_freq","global","limiter","fas","sleep","threads","tuning")
         for(mode in listOf(null,"smart","cap")) for(cap in listOf(true,false)) for(restricted in listOf(true,false)){
-            val groups=featureGroups(mode,cap,restricted,false,"CPU / GPU 上限","")
-            assertEquals(listOf("智能调度","设备监测","设备调优"),groups.map{it.name})
-            assertEquals(listOf("policy","apps"),groups.first().items.take(2).map{it.route})
+            val groups=featureGroups(mode,cap,restricted,false,false)
+            assertEquals(listOf(R.string.ia_common,R.string.ia_fixed,R.string.ia_smart,R.string.ia_other),groups.map{it.name})
+            assertEquals(listOf("ai","policy","global"),groups.first().items.map{it.route})
+            assertEquals("spark", groups.first().items.first().icon)
             val links=groups.flatMap{it.items}.map{it.route}
-            assertEquals(if(cap || restricted)core else core+setOf("threads","tuning"),links.toSet())
-            assertFalse("fps" in links)
-            assertTrue("fas" in links)
+            assertEquals(core, links.toSet())
             assertEquals(links.size,links.distinct().size)
-            assertTrue(links.filter { it!="apps" }.none { route->mainTabs.any{it.route==route} })
+            val fixed = groups[1].items
+            assertEquals(listOf("cfg_freq", "limiter", "fas", "threads", "tuning"), fixed.map { it.route })
+            assertEquals(if (cap || restricted) R.string.ia_thread_view else R.string.ia_thread_hint, fixed[3].detail)
+            assertEquals(if (cap || restricted) R.string.ia_kernel_view else R.string.ia_tuning_hint, fixed[4].detail)
+            assertEquals(listOf("sleep", "energy"), groups.last().items.map { it.route })
+            assertTrue(mainTabs.any { it.route == "apps" })
         }
     }
     @Test fun preserveR2R3AndDraftHints(){
-        val system=featureGroups("smart",true,true,true,"GPU 上限","待保存").flatMap{it.items}.associateBy{it.route}
-        assertEquals("gpu",system.getValue("cfg_freq").icon)
-        assertEquals("GPU 上限",system.getValue("cfg_freq").title)
-        assertEquals("待保存",system.getValue("cfg_freq").detail)
-        assertEquals("FAS 帧率观察",system.getValue("fas").title)
-        val down=featureGroups("cap",true,true,false,"CPU / GPU 上限","").flatMap{it.items}.associateBy{it.route}
-        assertEquals("cpu",down.getValue("cfg_freq").icon)
-        assertTrue(down.getValue("smart").detail.contains("只读"))
-        assertEquals("应用策略",down.getValue("apps").title)
+        val system=featureGroups("smart",true,true,true,true).flatMap{it.items}.associateBy{it.route}
+        assertEquals("gpu", system.getValue("cfg_freq").icon)
+        assertEquals(R.string.ia_draft, system.getValue("cfg_freq").detail)
+        assertEquals(R.string.ia_observe, system.getValue("fas").detail)
+        val down=featureGroups("cap",true,true,false,false).flatMap{it.items}.associateBy{it.route}
+        assertEquals("cpu", down.getValue("cfg_freq").icon)
+        assertEquals(R.string.ia_down_hint, down.getValue("cfg_freq").detail)
+        assertEquals(R.string.ia_temp_hint, down.getValue("smart_settings").detail)
     }
     @Test fun plk110AndTabletKeepKinGlassDimensions(){
         val phone=TabLayout(1272,3.5f,1f)
@@ -98,5 +183,13 @@ class TabsTest {
         assertEquals(1,TabLayout.columns(320,1.2f));assertEquals(1,TabLayout.columns(363,1.5f))
         assertEquals(64,TabLayout(360,1f,1.3f).height);assertEquals(76,TabLayout(360,1f,1.31f).height)
         assertEquals(24,TabLayout.iconDp(1.5f));assertEquals(20,TabLayout.iconDp(2f))
+    }
+    @Test fun r4HintsFollowEachGrant() {
+        val st = fields("alive=1\ncpu_downonly=1\ncpu_control=downonly\ncap_only=1\nstrat=0\nr4_threads=1\nr4_limiter=1")
+        val fixed = featureGroups("cap", true, true, false, false, st)[1].items.associateBy { it.route }
+        assertEquals(R.string.ia_thread_hint, fixed.getValue("threads").detail)
+        assertEquals(R.string.ia_limiter_hint, fixed.getValue("limiter").detail)
+        assertEquals(R.string.ia_kernel_view, fixed.getValue("tuning").detail)
+        assertEquals(R.string.ia_observe, fixed.getValue("fas").detail)
     }
 }
