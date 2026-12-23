@@ -28,7 +28,6 @@ internal fun StudioState.prompt():String {
         pkg.isNotBlank() -> if (gpuOnly) "只调整这个应用的 GPU 额外上限。" else "只调整这个应用的额外上限。"
         extra -> if (gpuOnly) "只调整 GPU 上限。" else "只调整可用 CPU 簇与 GPU 的上限。"
         scope == TuneScope.LEARN -> "只调整学习和省电偏向。"
-        scope == TuneScope.PROFILE -> "只建议所选性能画像的额外上限方向，不切换画像。"
         else -> "只建议所选${scope.text}的上限调整方向。"
     }
     return target+listOf("兼顾轻载续航、启动和滑动响应，不因一次空闲就加大限制。","阅读和聊天时间长，希望温和省电，保留扫码与输入余量。","优先保证滑动和启动流畅，避免过度限频，也不全局拉满。","结合持续负载和温度减少发热，不干预系统热管理。")[preset.coerceIn(0,3)]

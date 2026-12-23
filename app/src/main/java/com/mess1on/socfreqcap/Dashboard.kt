@@ -4,7 +4,6 @@ package com.mess1on.socfreqcap
 import android.graphics.*
 import android.view.*
 import android.widget.*
-import java.util.Locale
 import kotlin.math.*
 
 /** Shared with the chart unit tests. Negative and missing readings leave the chart empty. */
@@ -74,79 +73,6 @@ internal class Trace(val ui:MainActivity):View(ui){
     }
 }
 
-/** Detailed CPU metrics belong in readback and frequency settings. */
-internal fun MainActivity.restrictedCpuCard(bindings:MutableList<(List<Domain>)->Unit>?=null){
-    val down=downOnlyCpu
-    section("CPU 系统读数", if(down) "Max 只降 · MHz" else "只读 · MHz")
-    val metrics=listOf("Max","Min","Cur")
-    // COUI 使用同一份域与目标信息，避免向不可见的旧布局填充读数。
-    if(coui){
-        card {
-            val cpuRows=readings.filter { it.source!="GPU" }
-            if(cpuRows.isEmpty())bodyText(this,"未读到 CPU 频率簇，请刷新。",13)
-            cpuRows.forEach { domain ->
-                val values=metrics.zip(domain.cpuMHz).joinToString("   ") { (name,v) -> "$name $v" }
-                val detail=if(down)values+"\n"+domain.cpuTargetSummary() else values
-                row(this,domain.name+" · "+domain.source,detail,icon="cpu",
-                    tint=if(domain.result in listOf("floor","locked","rejected"))danger else ink)
-            }
-            val cpu=status.cpuSummary();val walt=status.waltSummary()
-            row(this,"CPU / WALT","CPU $cpu\nWALT $walt"+if(down)" · 事件 "+status.capEventBackend() else "",
-                tint=if(cpu=="交权待确认" || walt=="等待恢复")danger else ink)
-        }
-        return
-    }
-    val cells=mutableListOf<Pair<Int,List<TextView>>>()
-    val targets=mutableMapOf<Int,TextView>()
-    val state=label("",13,muted,true)
-    card {
-        fun entry(name:String, header:Boolean=false):List<TextView>{
-            val r=horizontal().apply {setPadding(dp(16),dp(9),dp(16),dp(9))}
-            r.addView(label(name,if(header)13 else 14,if(header)muted else ink,!header),lp(0,-2,1.2f))
-            val values=metrics.map { metric ->
-                label(if(header)metric else "",if(header)13 else 14,if(header)muted else ink,!header).apply {
-                    gravity=Gravity.END
-                    r.addView(this,lp(0,-2,1f))
-                }
-            }
-            addView(r,lp())
-            return values
-        }
-        entry("频率簇",true)
-        readings.forEachIndexed { i,d -> if(d.source!="GPU"){
-            line(this)
-            cells.add(i to entry("${d.name}\n${d.source}"))
-            if(down){
-                val detail=label("",13,muted).apply {setPadding(dp(16),0,dp(16),dp(12))}
-                targets[i]=detail
-                addView(detail,lp())
-            }
-        }}
-        if(cells.isEmpty())bodyText(this,"未读到 CPU 频率簇，请刷新。",13)
-        line(this)
-        state.setPadding(dp(16),dp(12),dp(16),dp(12));addView(state,lp())
-    }
-    val update:(List<Domain>)->Unit={rows->
-        for((i,labels) in cells){
-            val values=rows[i].cpuMHz
-            labels.forEachIndexed { j,v ->
-                if(v.text!=values[j])v.text=values[j]
-                v.contentDescription="${rows[i].source} ${metrics[j]} ${values[j]} MHz"
-            }
-            targets[i]?.let { detail ->
-                val d=rows[i]
-                detail.text=d.cpuTargetSummary()
-                detail.setTextColor(if(d.result in listOf("floor","locked","rejected"))danger else muted)
-            }
-        }
-        val cpu=status.cpuSummary();val walt=status.waltSummary()
-        state.text=if(down) "CPU $cpu\nWALT $walt  ·  事件 ${status.capEventBackend()}" else "CPU $cpu    ·    WALT $walt"
-        state.setTextColor(if(cpu=="交权待确认" || walt=="等待恢复")danger else muted)
-    }
-    update(readings)
-    bindings?.add(update)
-}
-
 /** 两种风格共用原版波纹主卡。轮询只改读数，不重建图形或替换点击处理。 */
 internal class OverviewHero(
     val frame: FrameLayout, val state: TextView, val badge: TextView,
@@ -195,15 +121,17 @@ internal fun MainActivity.overviewHero(): OverviewHero {
     return OverviewHero(frame,state,jump,track,peak,detail)
 }
 
-/** One ordered set of Max readbacks for both themes. Min, Cur and ownership stay in readback. */
+/** One ordered set of Max readbacks for both themes. */
 internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) -> Unit>? = null) {
     section(getString(R.string.ia_current_limits), getString(R.string.ia_peak_hint))
     card {
         readings.forEachIndexed { i, domain ->
             val gpu = domain.source == "GPU"
+            val key = status["cpukey_${domain.source.removePrefix("policy")}"]
+            val name = key?.let { cpuTierTitles[it] }?.let { getString(it) } ?: domain.name
             if (coui) {
                 emitCoui(com.mess1on.socfreqcap.coui.Readout(
-                    domain.name, domain.limitText, domain.pct, domain.limitAlert, gpu,
+                    name, domain.limitText, domain.pct, domain.limitAlert, gpu,
                 ))
                 return@forEachIndexed
             }
@@ -212,7 +140,7 @@ internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) ->
                 setPadding(dp(18), dp(14), dp(18), dp(10))
             }
             val bar = horizontal()
-            val title = label(domain.name, 15, ink, true)
+            val title = label(name, 15, ink, true)
             val value = label("", 14, muted, true).apply { gravity = Gravity.END }
             bar.addView(title, lp(0, -2, 1f))
             bar.addView(value, lp(-2, -2).apply { marginStart = dp(8) })
@@ -234,14 +162,13 @@ internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) ->
                 if (value.text != text) value.text = text
                 value.setTextColor(if (current.limitAlert) danger else muted)
                 fill.scaleX = current.pct
-                block.contentDescription = "${current.name}, $text"
+                block.contentDescription = "$name, $text"
             }
             bindings?.add(::update) ?: update(readings)
         }
-        row(this, frequencyTitle, "选择硬件档位或百分比", icon = if (status.systemCpu()) "gpu" else "cpu", link = true) {
+        row(this, frequencyTitle, getString(R.string.ia_freq_adjust), icon = if (status.systemCpu()) "gpu" else "cpu", link = true) {
             go("cfg_freq", frequencyTitle)
         }
-        row(this, "策略与读回明细", icon = "sliders", link = true) { go("readback", "上限明细") }
     }
 }
 

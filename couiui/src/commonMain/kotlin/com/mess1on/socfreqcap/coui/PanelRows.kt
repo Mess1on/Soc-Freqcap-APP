@@ -334,11 +334,11 @@ private fun RangePreference(row: RangeRow) {
     val steps = if (lastIndex in 2L..4096L) lastIndex.toInt() - 1 else 0
     val sliderRange = 0f..lastIndex.coerceAtLeast(1).toFloat()
     val title = localized(row.title)
-    val summary = localized(row.summary).ifBlank { null }
     val unit = localized(row.unit)
     var pending by remember(row.range, row.step, row.value, enabled) { mutableStateOf<Long?>(null) }
     val index = pending ?: current
     val valueText = "${first + index * stride}$unit"
+    val summary = localized(row.summaryFor?.invoke((first + index * stride).toInt()) ?: row.summary).ifBlank { null }
     fun snap(raw: Float) = raw.roundToLong().coerceIn(0L, lastIndex)
     fun finish() {
         val target = pending ?: return

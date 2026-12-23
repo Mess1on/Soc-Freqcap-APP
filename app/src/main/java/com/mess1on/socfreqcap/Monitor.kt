@@ -38,60 +38,7 @@ internal fun MainActivity.drawMonitor(){
         }}
         return
     }
-    if(route=="readback"){
-        if(restrictedCpu)restrictedCpuCard()
-        if(downOnlyCpu){
-            section("上限事件",s.capEventBackend())
-            card {
-                row(this,"事件数",value=s.capEventValue("count"))
-                row(this,"丢失数",value=s.capEventValue("lost"))
-                row(this,"唤醒次数",value=s.capEventValue("wakes"))
-                row(this,"检查次数",value=s.capEventValue("checks"))
-                row(this,"CPU 写入次数",value=s.capEventValue("cpu_writes"))
-                row(this,"GPU 写入次数",value=s.capEventValue("gpu_writes"))
-                row(this,"错误码 errno",value=s.capEventValue("errno"))
-            }
-        }
-        section(if(restrictedCpu)"GPU 上限" else "频率上限",s.summary())
-        val rows=s.filterKeys{!restrictedCpu && it.matches(Regex("cpu_cap[0-9]+"))}.toSortedMap()
-        val sources=mapOf("base" to "策略","app" to "应用","sleep" to "深睡","category" to "分类","aux" to "辅助调速","handback" to "交权核对","fas" to if(s.inFas())"FAS 调频中" else "FAS 待复核")
-        if(!restrictedCpu && (!s.running() || rows.isEmpty()))note("当前没有有效的 CPU 上限读回。")
-        else {
-            for((_,raw) in rows){
-                val v=raw.split(',');if(v.size<6)continue
-                val name=listOf("超大核","次大核","中核","小核").getOrNull(v[0].toIntOrNull()?:-1)?:"CPU"
-                fun mhz(i:Int)=v.getOrNull(i)?.toLongOrNull()?.takeIf{it>0}?.let{String.format(Locale.ROOT,"%.1f MHz",it/1000.0)}?:"—"
-                card{
-                    row(this,name,sources[v[4]]?:"来源未确认",mhz(3),"cpu")
-                    if(v[4]=="handback")row(this,"硬件峰值",value=mhz(6))
-                    else row(this,"请求 → 目标",value=mhz(1)+" → "+mhz(2))
-                    if(v[5]!="0")bodyText(this,if(v[5]=="2")"系统上限更低，等待复核" else "未确认恢复或写入",13,danger)
-                }
-            }
-        }
-        val read=s.gpuReadback()
-        val liveGpu=read.result!="inactive"
-        if(restrictedCpu || (liveGpu && s["gpu_cap"]?.contains(',')==true))card {
-            fun mhz(value:Long?)=value?.let{formatFrequencyMHz(it,FrequencyKind.GPU)+" MHz"}?:"—"
-            row(this,"GPU",if(liveGpu)gpuResultLabel(read.result) else s.summary(),if(liveGpu)mhz(read.actualHz) else "—","gpu")
-            if(liveGpu){
-                if(read.mismatch)bodyText(this,"目标与实际读回不同，不能视为已按指定频率生效。",13,danger)
-                row(this,"请求 → 目标",value=mhz(read.requestedHz)+" → "+mhz(read.targetHz))
-            }
-            if(read.competitor)bodyText(this,"检测到 powerd_freqcap 正在运行，请检查是否同时接管 GPU。",13,muted)
-        }
-        if (capOnly && !restrictedCpu) card {
-            row(this, "WALT CAP", "不切换调速器，不改变节点权限", s.waltSummary(), "cpu")
-            row(this, "游戏与满血应用", value = "交还系统", icon = "game")
-        }
-        note(when {
-            downOnlyCpu -> "目标由守护上报。Max / Min 为实际上下限，Cur 是当前频率。Max 已相等或更低时不回升；游戏和满血撤回模块持有的日常限制。"
-            restrictedCpu -> "Max 和 Min 是系统上下限，Cur 是当前频率。GPU 显示上限读回，不是瞬时频率。"
-            else -> "上限不是实时频率。温控和系统策略都可能影响读回。"
-        })
-        button("查看状态原文",connected||demo,true){showText("模块状态",status.entries.joinToString("\n"){"${it.key}=${it.value}"})}
-        return
-    }
+    if(route=="readback"){ note("节点回读入口已移除。"); return }
     val live=s.running() && s["strat"]=="1" && s["state"]=="normal"
     val names=listOf("空闲","低负载","中负载","重负载","持续高负载","高 GPU 负载")
     section("调度状态",s.summary())

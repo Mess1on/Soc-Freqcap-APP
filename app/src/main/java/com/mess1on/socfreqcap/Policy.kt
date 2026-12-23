@@ -7,7 +7,6 @@ import java.util.WeakHashMap
 internal fun MainActivity.drawPolicy() {
     if (restrictedCpu && route == "cfg_learn") {
         note(getString(R.string.ia_not_supported))
-        restrictedCpuCard()
         return
     }
     when (history.last().name) {
@@ -17,8 +16,7 @@ internal fun MainActivity.drawPolicy() {
         }
     }
     when (route) {
-        "smart" -> smartPage()
-        "cfg_state" -> statePage()
+        "smart", "cfg_state" -> sceneEditor(route == "smart" || pSmart)
         "cfg_learn" -> learnPage()
         "cfg_temp" -> tempPage()
         "global" -> globalPage()
@@ -64,7 +62,7 @@ internal val MainActivity.policyData: PolicyState get() {
 internal val MainActivity.restrictedCpu get() = !demo && status.restrictedCpu()
 internal val MainActivity.downOnlyCpu get() = !demo && status.downOnlyCpu()
 internal val MainActivity.capOnly get() = !demo && (restrictedCpu || status["cap_only"] == "1")
-internal val MainActivity.frequencyTitle get() = if (status.systemCpu()) "GPU 上限" else "CPU / GPU 上限"
+internal val MainActivity.frequencyTitle get() = getString(if (status.systemCpu()) R.string.ia_freq_gpu else R.string.ia_freq_all)
 internal val MainActivity.pWritable get() = ready && !demo && !busy
 internal val MainActivity.pCap get() = conf["STRATEGY"] == "cap" && status["strat"] != "1"
 internal val MainActivity.fixedToolsEditable get() = pCap && (!capOnly || status["strat"] == "0") && status.running()

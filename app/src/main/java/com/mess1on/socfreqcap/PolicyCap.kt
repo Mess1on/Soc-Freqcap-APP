@@ -47,13 +47,14 @@ internal fun MainActivity.strengthCard(f: PolicyForm, supported: Set<String>) {
 internal fun MainActivity.limitsPage() {
     modeHint()
     val f=PolicyForm(this,pCap)
-    section("场景")
+    section("场景保护")
     card {
+        row(this, "场景配置", "按场景调整 CPU、GPU 和超大核", "编辑", icon = "sliders", link = true) { go("cfg_state", "场景") }
         toggle(this,"熄屏保持封顶","关闭后交还系统",f.value("SCREEN_POLICY","cap")!="uncap",f.canEdit && "SCREEN_POLICY" in conf){
             f.put("SCREEN_POLICY",if(it)"cap" else "uncap","cap");render()
         }
-        if(restrictedCpu)row(this,"游戏与满血应用",if(status.r4Fas())"撤回日常上限，参与游戏的 FAS 调频以读回为准" else if(downOnlyCpu)"仅撤回模块持有的 CPU / GPU 上限" else "撤回日常 GPU 上限，交还系统调度",icon="game")
-        else row(this,"名单游戏","默认撤回日常限频，保留温控",icon="game")
+        if(restrictedCpu)row(this,"游戏与满血应用",if(status.r4Fas())"撤回日常上限，FAS 参与游戏时由其接管" else if(downOnlyCpu)"仅撤回模块持有的 CPU / GPU 上限" else "撤回日常 GPU 上限，交还系统调度",icon="game")
+        else row(this,"名单游戏","默认撤回日常限频，保留温控",value = "游戏名单",icon="game",link=true) { go("fas", getString(R.string.ia_fas)) }
     }
     section("核心控制")
     val boost = !capOnly || status.offersControl("r4_boost")
@@ -65,16 +66,14 @@ internal fun MainActivity.limitsPage() {
                 row(this, title, detail, value = "系统管理")
                 return
             }
-            val readback = state?.takeIf { capOnly }?.let { "\n当前回读 · ${status[it].orEmpty().ifBlank { "—" }}" }.orEmpty()
             val conflict = key == "BIG_OFFLINE" && !f.on(key) && f.on("KT_CPUSET") && f.n("KERNEL_TUNE") == 3
-            val hint = if (conflict) getString(R.string.group_offline) else detail + readback
+            val hint = if (conflict) getString(R.string.group_offline) else detail
             toggle(this, title, hint, f.on(key), !conflict && f.canEdit && fixedToolsEditable && key in conf) { on ->
                 if (on && other != null) f.put(other, "0", "0")
                 f.stage(key, if (on) 1 else 0, 0)
             }
         }
         control("GPU_BOOST_OFF", "禁止 GPU Boost", "抑制低负载抬频，游戏、满血和熄屏时交还系统。", boost)
-        if (active && boost && status.containsKey("gbo")) row(this, "Boost 读回", status["gbo_detail"].orEmpty(), status["gbo"].orEmpty())
         control("BIG_OFFLINE", "超大核离线", "日常关闭超大核，游戏或满血时恢复在线。", offline, "BIG_MIN".takeIf { minimum }, "r4_offline_state")
         control("BIG_MIN", "超大核最低频", "保持核心在线，将超大核上限限制到最低可用频点。", minimum, "BIG_OFFLINE".takeIf { offline }, "r4_min_state")
         if (capOnly && !boost && !offline && !minimum) body(this, "当前守护不接管 Boost、核心在线状态或最低频率。旧配置不会生效。")
@@ -92,7 +91,6 @@ internal fun MainActivity.kernelPage() {
     val mode = f.n("KERNEL_TUNE").takeIf { it in 1..3 } ?: 0
     val selected = if (mode > 0) mode else data.kernelPreset.takeIf { it in 1..3 } ?: 1
     val editable = f.canEdit && "KERNEL_TUNE" in conf
-    val live = kernelReadings(data.kernel)
     section(getString(R.string.ia_kernel_title))
     card {
         body(this, when {
@@ -171,15 +169,6 @@ internal fun MainActivity.kernelPage() {
     card {
         row(this, labels[0], "WALT 与 sugov_ext 的升频间隔为 500 µs，保留原降频间隔。")
         row(this, labels[1], "WALT 最低频簇为 750 µs，其余簇为 1000 µs；sugov_ext 为 1000 µs。")
-    }
-    section("本机读回", "升频 / 降频（µs）")
-    card {
-        for (item in live) {
-            val load = if (item.load == "—") "" else " · hispeed_load ${item.load}%"
-            policyReading(this, item.policy, "${item.up} / ${item.down}", item.governor + load)
-        }
-        row(this, if (live.isEmpty()) "读取本机参数" else "刷新本机参数", icon = "refresh", enabled = ready && !busy) { loadPolicyKernel() }
-        if (data.kernel.isNotEmpty()) row(this, "查看原始读回", icon = "info") { showText("内核能力", data.kernel) }
     }
 }
 

@@ -81,8 +81,6 @@ internal fun featureGroups(
                 else -> R.string.ia_states
             }, "spark"),
             Feature("smart_settings", R.string.ia_smart_settings, if (restricted) R.string.ia_temp_hint else R.string.ia_learning_hint, "temp"),
-            Feature("categories", R.string.ia_categories, R.string.ia_categories_hint, "app"),
-            Feature("ai_profiles", R.string.ia_profiles, if (systemCpu) R.string.ia_gpu_profile else R.string.ia_profile_hint, "layers"),
         )),
         FeatureGroup(R.string.ia_other, listOf(
             Feature("sleep", R.string.ia_background, R.string.ia_background_hint, "moon"),

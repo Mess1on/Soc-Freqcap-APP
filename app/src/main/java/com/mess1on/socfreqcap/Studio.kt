@@ -8,8 +8,9 @@ internal class StudioState(val root: String?, val linked: Boolean, val strategy:
     val gpuOnly get() = cpuMode != CpuMode.LEGACY
     val kin = KinSession()
     var aiEntry: Screen? = null
-    var scope = if (strategy == "cap") TuneScope.PROFILE else TuneScope.LEARN
-    var extra = false
+    var recovery: LegacyRecovery? = null
+    var scope = TuneScope.LEARN
+    var extra = strategy == "cap"
     var pkg = ""
     var filter = ""
     var shown = 24
@@ -57,7 +58,6 @@ internal fun MainActivity.readScope(s: StudioState) {
     if (!started || !studioReady || studio !== s || s.hasRequest || profileInFlight() || !status.kinEnabled(s.strategy)) return
     when {
         s.extra -> studioRead(s)
-        s.scope == TuneScope.PROFILE -> readSelectedProfile()
         !pSmart || !status.learningMatches(conf) -> return
         s.scope == TuneScope.LEARN -> studioRead(s)
         else -> s.kin.target?.takeUnless { kinBlocked(it) }?.let { kinReadTarget(s.kin, it) }
@@ -93,31 +93,23 @@ internal fun MainActivity.drawStudio() {
                     val t=kinTarget(args)
                     s.selectScope(if(t?.kind=="category") TuneScope.CATEGORY else TuneScope.STATE)
                     if(t!=null)s.kin.select(t)
-                } else if (studioTarget(args)) s.target(args)
-                else s.selectScope(if(pSmart) TuneScope.LEARN else TuneScope.PROFILE)
+                } else s.target(args.takeIf(::studioTarget).orEmpty())
                 // Only a local read. Never send a tuning request on page entry.
                 val entry=s.aiEntry
                 main.post { if (started && studio===s && history.lastOrNull()===entry && route == entry?.name && studioReady) refreshStudio(s) }
             }
+            if (profileInFlight()) return legacyRecovery(s)
             kinCurrent(s)
-            when {
-                s.extra -> studioHome(s)
-                s.scope==TuneScope.LEARN -> studioHome(s)
-                s.scope==TuneScope.PROFILE -> profilePage()
-                else -> kinHome(s.kin)
-            }
-            if(!s.hasRequest && !profileInFlight()) card {
+            if (s.extra || s.scope == TuneScope.LEARN) studioHome(s) else kinHome(s.kin)
+            if(!s.hasRequest) card {
                 row(this, "调节单个应用", "只读取你选择的应用，不发送应用列表", icon="app", enabled=studioReady, link=true) {
                     s.filter="";s.shown=24;go("ai_pick","选择应用")
                 }
-                if (s.strategy == "cap" && !s.extra) row(this,"固定模式 · 整机调节","不更改调度模式",icon="gpu",enabled=studioReady){
-                    invalidateProfile(); s.target(""); render(false); readScope(s)
-                }
                 row(this,"AI 调节额度", "免登录 · 北京时间零点重置",guestUsage.text(),"chart",enabled=!busy,link=true){go("quota","AI 调节额度")}
             }
+            if (!s.hasRequest && s.pkg.isEmpty()) legacyRecovery(s)
         }
         "quota" -> drawGuestQuota()
-        "ai_profiles" -> profilePage()
         "ai_kin_review" -> kinReview(s.kin)
         "ai_kin_preview" -> kinPreview(s.kin)
         "ai_pick" -> studioPicker(s)

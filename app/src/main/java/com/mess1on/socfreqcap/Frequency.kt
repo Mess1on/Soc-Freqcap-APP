@@ -158,9 +158,15 @@ private fun validFasValue(key: String, value: String) = when (key) {
 internal fun validFas(values: Fields) = fasDefaults.keys.all { validFasValue(it, values[it].orEmpty()) }
 internal fun Fields.r4FasTuning(config: Fields) = r4Fas() && config["FAS_ENABLED"].orEmpty().inRange(0..1) && validFas(config)
 
+private val sceneKey = Regex("SCENE_(VIDEO|SOCIAL|READING|NEWS|AUDIO|DEEP|LIGHT|MOD|HEAVY|SUSTAIN|GAME)_(BIG|MID2|MID|LITTLE|GPU|CORE)")
+internal fun String.isSceneKey(): Boolean = sceneKey.matches(this)
+private fun allowedSceneValue(key: String, value: String): Boolean =
+    if (key.endsWith("_CORE")) value.inRange(0..3) else value.inRange(0..100)
+
 /** Only manual edits may extend the old import allowlist. Never accept key prefixes. */
 internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean {
     if (key == "FAS_ENABLED") return value.inRange(0..1)
+    if (key.isSceneKey()) return get("r4_scene") == "1" && allowedSceneValue(key, value)
     if (restrictedImportAllowed(key, value)) return true
     if (get("strat") != "0") return false
     return when (key) {
@@ -191,7 +197,8 @@ internal fun Fields.restrictedSaveAllowed(config: Fields, changes: Fields): Bool
     if (!changes.all { (k, v) -> k in config && restrictedConfigAllowed(k, v) }) return false
     val fas = changes.keys.any { it == "FAS_ENABLED" || it in fasDefaults }
     val extended = changes.any { (k, v) -> !restrictedImportAllowed(k, v) }
-    if (extended || fas) {
+    val sceneOnly = changes.isNotEmpty() && changes.keys.all { it.isSceneKey() } && get("r4_scene") == "1"
+    if ((extended && !sceneOnly) || fas) {
         if (config["STRATEGY"] != "cap" || "STRATEGY" in changes || get("strat") == "1") return false
     }
     if (fas) {

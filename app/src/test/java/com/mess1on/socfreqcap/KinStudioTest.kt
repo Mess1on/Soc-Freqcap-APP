@@ -108,6 +108,18 @@ class KinStudioTest {
             assertFalse(key,kinHardware(frame-key,st).domains.getValue("gpu").writable)
     }
 
+    @Test fun fixedDeviceAndAppNeverSelectLegacyTargets() {
+        assertEquals(listOf(TuneScope.LEARN, TuneScope.STATE, TuneScope.CATEGORY), TuneScope.values().toList())
+        val s = StudioState(null, true, "cap", CpuMode.DOWN_ONLY)
+        assertTrue(s.extra && s.pkg.isEmpty()); assertTrue(s.prompt().startsWith("只调整 GPU"))
+        s.target("test.app"); assertTrue(s.prompt().contains("这个应用"))
+        s.target(""); assertTrue(s.extra && s.pkg.isEmpty()); assertNull(s.kin.target)
+        assertNull(live.legacyTarget())
+        assertNull((live + ("kin_profile" to "off")).legacyTarget())
+        assertNull((live + ("kin_profile" to "unknown")).legacyTarget())
+        assertEquals("balance", (live + ("kin_profile" to "balance")).legacyTarget())
+    }
+
     @Test fun learningIsNotInferredFromConfiguration() {
         assertTrue(live.learningMatches(cfg))
         assertEquals(mapOf(BIAS_KEY to 20, HISTORY_KEY to -1, LEARN_KEY to 80), live.loadedLearning())

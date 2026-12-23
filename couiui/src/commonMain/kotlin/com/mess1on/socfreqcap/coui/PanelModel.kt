@@ -21,7 +21,10 @@ class Entry(
 ) : Element
 class RangeRow(
     val title: String, val summary: String, val value: Int, val range: IntRange, val step: Int,
-    val unit: String, val enabled: Boolean, val change: (Int) -> Unit,
+    val unit: String, val enabled: Boolean,
+    /** 拖动中用当前值计算说明，不在页面或模型里保存业务状态。 */
+    val summaryFor: ((Int) -> String)? = null,
+    val change: (Int) -> Unit,
 ) : Element
 class Picture(val image: ImageBitmap, val description: String, val height: Int, val crop: Boolean = false) : Element
 class Readout(val label: String, val amount: String, val fraction: Float, val alert: Boolean, val gpu: Boolean) : Element

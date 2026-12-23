@@ -9,6 +9,8 @@ internal fun restoredRoute(name: String) = when (name) {
     "policy" -> "features"
     "cap" -> "cfg_freq"
     "cfg_games" -> "fas"
+    // Removed performance profiles: preserve old links without opening an editor.
+    "ai_profiles" -> "ai"
     else -> name
 }
 
@@ -25,6 +27,8 @@ internal class Navigation {
     fun open(name: String, title: String = "", arg: String = "", position: Int = 0): Boolean {
         val studio = current.name == "ai" || current.name == "ai_kin"
         val next = if (studio && name in steps) name else restoredRoute(name)
+        // Process restore can already have mapped ai_profiles to ai, with the old argument still attached.
+        val targetArg = if (next == "ai" && (name == "ai_profiles" || !studioTarget(arg))) "" else arg
         val owner = when {
             next in steps || (studio && next == "quota") -> current.name
             else -> when (next) {
@@ -40,8 +44,8 @@ internal class Navigation {
         }
         val pane = if (next == owner) "" else next
         if (owner == current.name) {
-            // Keep the exact page object (StudioState and profile sessions bind to it).
-            val param = if (studio && pane.isNotEmpty()) current.param else arg
+            // Keep the exact page object for StudioState and its wizard steps.
+            val param = if (studio && pane.isNotEmpty()) current.param else targetArg
             if (pane == current.pane && param == current.param) return false
             if (current.pane.isEmpty()) current.y = position
             current.pane = pane
@@ -61,7 +65,7 @@ internal class Navigation {
         }
         if (stack.first().route != parent) open(parent)
         else if (stack.size == 1) current.y = position
-        val page = Screen(owner, title, arg, pane = pane)
+        val page = Screen(owner, title, targetArg, pane = pane)
         if (stack.size == 1) stack.add(page) else stack[1] = page
         return true
     }

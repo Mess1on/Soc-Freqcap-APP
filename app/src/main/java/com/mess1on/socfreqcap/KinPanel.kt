@@ -2,7 +2,7 @@
 package com.mess1on.socfreqcap
 
 internal enum class TuneScope(val text: String) {
-    LEARN("学习参数"), STATE("智能策略"), CATEGORY("应用分类"), PROFILE("性能配置")
+    LEARN("学习参数"), STATE("智能策略"), CATEGORY("应用分类")
 }
 
 // A table, an old v3 status, or an ai_mode response alone is never an authorization.
@@ -95,6 +95,7 @@ internal fun MainActivity.kinCurrent(s:StudioState) {
             else -> "已保存与实际加载分开显示，刷新后再调节"
         }, "刷新", "refresh", enabled=studioReady && unlocked) { refreshStudio(s) }
         val shown = loaded ?: saved
+        if (s.strategy == "cap") return@card
         if (shown != null) {
             fun value(k:String,n:Int) = when {
                 k==HISTORY_KEY && n<0 -> status.number("learning_weight").takeIf { applied && it in 0L..1000L }?.let { "自动 · $it / 1000" } ?: "自动"
@@ -115,6 +116,17 @@ internal fun MainActivity.kinCurrent(s:StudioState) {
                 row(this,title,detail,value(key,current))
             }
         } else bodyText(this,"未读到完整学习参数，保留现有策略。")
+    }
+    if (s.strategy == "cap") {
+        if (s.pkg.isEmpty() && s.extra) section("固定模式 · 整机调节")
+        else card {
+            row(this,"固定模式 · 整机调节","不更改调度模式",icon="gpu",enabled=studioReady && unlocked) {
+                if (studio === s && studioReady && !s.hasRequest && !profileInFlight()) {
+                    s.target(""); render(false); readScope(s)
+                }
+            }
+        }
+        return
     }
     if(maxOf(saved?.get(BIAS_KEY) ?: 0, loaded?.get(BIAS_KEY) ?: 0)>500) note("省电偏移较高，可能影响亮屏响应。")
     section("调节范围", "每次一个目标")

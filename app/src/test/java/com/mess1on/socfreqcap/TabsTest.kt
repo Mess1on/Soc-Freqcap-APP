@@ -131,7 +131,7 @@ class TabsTest {
         assertEquals(RefreshAction.BOOK,refreshAction("apps",false,true,false))
     }
     @Test fun fullAndLimitedFeaturesStayReachableWithoutNewRootTabs(){
-        val core=setOf("ai","policy","smart","smart_settings","categories","ai_profiles","monitor","energy",
+        val core=setOf("ai","policy","smart","smart_settings","monitor","energy",
             "cfg_freq","global","limiter","fas","sleep","threads","tuning")
         for(mode in listOf(null,"smart","cap")) for(cap in listOf(true,false)) for(restricted in listOf(true,false)){
             val groups=featureGroups(mode,cap,restricted,false,false)
@@ -147,6 +147,23 @@ class TabsTest {
             assertEquals(if (cap || restricted) R.string.ia_kernel_view else R.string.ia_tuning_hint, fixed[4].detail)
             assertEquals(listOf("sleep", "energy"), groups.last().items.map { it.route })
             assertTrue(mainTabs.any { it.route == "apps" })
+        }
+    }
+    @Test fun removedEntriesNeverProduceAnEditorOrAnAppLabel() {
+        for (name in listOf("ai_profiles", restoredRoute("ai_profiles"))) {
+            val nav = Navigation()
+            nav.open("features")
+            nav.open(name, arg = "profile:fast")
+            assertEquals("ai", nav.route)
+            assertEquals("", nav.args)
+            assertFalse(nav.step)
+            nav.back()
+            assertEquals("features", nav.route)
+        }
+        for (system in listOf(true, false)) for (mode in listOf(null, "smart", "cap")) {
+            val smart = featureGroups(mode, true, true, system, false)[2].items
+            assertEquals(listOf("monitor", "smart", "smart_settings"), smart.map { it.route })
+            assertEquals(if (mode == "smart") R.string.ia_gpu_states else R.string.ia_states_readonly, smart[1].detail)
         }
     }
     @Test fun preserveR2R3AndDraftHints(){
