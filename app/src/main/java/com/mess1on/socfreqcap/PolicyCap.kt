@@ -189,8 +189,7 @@ internal fun MainActivity.kernelPage() {
     }
 }
 
-private val threadDefaults = mapOf("THREAD_MAINT" to 0, "THREAD_IO" to 0, "THREAD_RENDER" to 0,
-    "THREAD_WORK" to 0, "THREAD_SCAN_SEC" to 8, "THREAD_DELAY_SEC" to 0)
+private val threadDefaults = threadPlans.first()
 
 private val MainActivity.threadSupported get() = !capOnly || status.offersControl("r4_threads")
 private val MainActivity.threadAdvanced get() = threadSupported && status["ta_tune_api"] == "1" && threadDefaults.keys.all { it in conf }
@@ -213,8 +212,8 @@ internal fun MainActivity.threadPage() {
     }
     card {
         policyReading(this, getString(R.string.ia_threads), scene, icon = if (coui) "threads" else "cpu")
-        f.flag(this, "THREAD_ALLOC", "日常应用", "轻载维护和读写避开峰值核心，不动主线程与渲染。")
-        f.flag(this, "THREAD_ALLOC_GAME", "游戏应用", "仅限游戏名单。按负载分配图形提交和轻量工作线程，FAS 接管时暂停。")
+        f.flag(this, "THREAD_ALLOC", getString(R.string.tr_daily), getString(R.string.tr_daily_hint))
+        f.flag(this, "THREAD_ALLOC_GAME", getString(R.string.tr_game), getString(R.string.tr_game_hint))
         line(this)
         body(this, summary)
     }
@@ -225,11 +224,12 @@ internal fun MainActivity.threadPage() {
         threadDefaults.all { (k, v) -> f.n(k, v) == v } -> "推荐"
         else -> "自定义"
     }
-    card { row(this, advanced, value = tag, link = true) { go("cfg_threads", advanced) } }
-    section("分配原则")
+    threadRulesEntry()
+    card { row(this, advanced, getString(R.string.tr_advanced), value = tag, link = true) { go("cfg_threads", advanced) } }
+    section(getString(R.string.tr_principles))
     card {
-        row(this, "按任务选择算力", "轻任务尽量不占峰值核心。按在线核心和实际负载分配，不固定绑定单核。")
-        row(this, "负载上升时让回系统", "切换应用、熄屏或前台不确定时撤回。保留系统已有的更窄范围，不修改线程优先级。")
+        row(this, getString(R.string.tr_auto), getString(R.string.tr_auto_hint))
+        row(this, getString(R.string.tr_safe), getString(R.string.tr_safe_hint))
     }
 }
 
@@ -249,9 +249,21 @@ internal fun MainActivity.threadTuning() {
         f.pick(this, "THREAD_WORK", "游戏轻量作业", listOf("自动", "中间区", "系统"))
     }
     note("系统表示不干预此类线程。自动模式按本机拓扑和负载选择可用核心。")
-    if (supported) button("恢复推荐值", f.canEdit, true) {
-        threadDefaults.forEach { (key, value) -> f.put(key, value.toString()) }
-        render()
+    if (supported) {
+        val names = resources.getStringArray(R.array.tr_plans)
+        val picked = threadPlans.indexOfFirst { plan -> plan.all { (k, v) -> f.n(k, -1) == v } }
+        card {
+            row(this, getString(R.string.tr_plan), names.getOrNull(picked) ?: getString(R.string.ia_custom),
+                icon = "layers", enabled = f.canEdit) {
+                choose(getString(R.string.tr_plan), names.toList(), picked) { index ->
+                    if (f.canEdit && threadAdvanced && fixedToolsEditable && index in threadPlans.indices) {
+                        threadPlans[index].forEach { (key, value) -> f.put(key, value.toString()) }
+                        render()
+                    }
+                }
+            }
+        }
+        note(getString(R.string.tr_plan_hint))
     }
     f.finish(confirm = "高级调节只改变线程角色和扫描节奏，不开启日常或游戏分配。",
         batch = threadDefaults.mapValues { (key, value) -> f.value(key, value.toString()) })

@@ -102,7 +102,12 @@ internal class MainActivity:ComponentActivity(){
             "smart_settings" -> R.string.ia_smart_settings
             "smart" -> R.string.ia_strategy
             "fas" -> R.string.ia_fas
-            "threads" -> R.string.ia_threads
+            "threads" -> when (route) {
+                "thread_rules" -> R.string.tr_title
+                "rule_edit" -> R.string.tr_edit
+                "rule_apps" -> R.string.ia_pick
+                else -> R.string.ia_threads
+            }
             "categories" -> R.string.ia_categories
             "manage" -> R.string.ia_manage
             "energy" -> R.string.ia_stats
@@ -195,7 +200,7 @@ internal class MainActivity:ComponentActivity(){
     override fun onConfigurationChanged(c:Configuration){super.onConfigurationChanged(c);redress()}
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("nav.root", history.first().name)
-        out.putString("nav.route", if (navigation.step) history.last().name else route)
+        out.putString("nav.route", if (navigation.step || route in rulePanes) history.last().name else route)
         out.putString("nav.arg", args)
         paper.saveInstance(out)
         super.onSaveInstanceState(out)
@@ -356,6 +361,7 @@ internal class MainActivity:ComponentActivity(){
     fun back(){
         if(couiHost?.showing==true){couiHost?.dismiss();return}
         if(paper.interceptBack())return
+        if(route in rulePanes && interceptRuleBack())return
         val page = history.last()
         when {
             navigation.back() -> move(history.last().y, if (history.last() === page) 0 else -1)
@@ -799,5 +805,5 @@ internal class MainActivity:ComponentActivity(){
         "ds_get","ds_state","ds_set","ds_white_add","ds_white_del","ds_seed_builtin","fas_game","fas_games","cat_set","cat_set_many",
         "preset_get","preset_apply","ktune_info","log_export","logs","ovr_show","ovr_clear","reset_all","pause","resume","restart","safemode_off",
         "ai_context","ai_mode","ai_snapshot","ai_apply","ai_cap_apply","ai_app_apply","ai_domain_get","ai_domain_apply",
-        KinApi.CONTEXT,KinApi.PREPARE,KinApi.APPLY)
+        "thread_rules_get","thread_rules_set",KinApi.CONTEXT,KinApi.PREPARE,KinApi.APPLY)
 }

@@ -27,6 +27,7 @@ internal fun MainActivity.drawPolicy() {
         "limiter" -> limiterPage()
         "tuning" -> kernelPage()
         "threads" -> threadPage()
+        "thread_rules", "rule_edit", "rule_apps" -> threadRulesPage()
         "cfg_threads" -> threadTuning()
         "fas" -> fasPage()
         "cfg_fas" -> fasTuning()
@@ -43,6 +44,9 @@ internal class PolicyState(val root: String?, val connected: Boolean, val cpuMod
     var manualCaps = false
     var category: Fields? = null
     var categoryBasis = ""
+    var ruleBook: RuleBook? = null
+    var ruleQuery = ""
+    var ruleShown = 32
     var games: Fields? = null
     var gameLabels: Fields = emptyMap()
     var gameQuery = ""
