@@ -121,4 +121,18 @@
     <string name="ia_game_scan">Rescan</string>
     <string name="ia_game_list">Games</string>
     <string name="ia_game_note">Only installed and enabled games for the primary user are listed.</string>
+    <string name="ctrl_inactive">The daemon is stopped or paused. Check the connection.</string>
+    <string name="ctrl_settling">Returning control to Android. You can edit now and save once handoff completes. This page refreshes automatically.</string>
+    <string name="ctrl_suspended">Android controls this scene. Saved daily settings apply when conditions allow.</string>
+    <string name="group_enable">Enabling switches to Custom on save. The top-app group is unchanged.</string>
+    <string name="group_draft">Pending · The selected mode and cpuset setting will be saved together</string>
+    <string name="group_offline">Incompatible with offline prime cores. Turn one option off first.</string>
+    <string name="group_custom">Saved but only applied in Custom mode.</string>
+    <string name="group_pause">Paused until normal screen-on use resumes</string>
+    <string name="group_blocked">Not applied: system restriction, external change or no narrower range needed</string>
+    <string name="group_active">Groups narrowed · top-app unchanged</string>
+    <string name="group_wait">Saved, waiting for the daemon</string>
+    <string name="group_unsupported">Task group tuning is unavailable on this device</string>
+    <string name="group_live">Live CPU ranges</string>
+    <string name="ctrl_retry">Handoff in progress. Your draft is preserved. Save again shortly.</string>
 </resources>

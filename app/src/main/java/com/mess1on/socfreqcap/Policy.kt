@@ -46,6 +46,7 @@ internal class PolicyState(val root: String?, val connected: Boolean, val cpuMod
     var gameQuery = ""
     var count = 32
     var kernel = ""
+    var groupRanges: Fields = emptyMap()
     var kernelPreset = 0
     fun hint(page: String) = if (drafts[page].isNullOrEmpty()) "" else "待保存"
     fun clearCategories() {
@@ -66,7 +67,7 @@ internal val MainActivity.capOnly get() = !demo && (restrictedCpu || status["cap
 internal val MainActivity.frequencyTitle get() = if (status.systemCpu()) "GPU 上限" else "CPU / GPU 上限"
 internal val MainActivity.pWritable get() = ready && !demo && !busy
 internal val MainActivity.pCap get() = conf["STRATEGY"] == "cap" && status["strat"] != "1"
-internal val MainActivity.fixedToolsEditable get() = pCap && (!capOnly || status["strat"] == "0")
+internal val MainActivity.fixedToolsEditable get() = pCap && (!capOnly || status["strat"] == "0") && status.running()
 internal val MainActivity.pSmart get() = conf["STRATEGY"] == "smart"
 
 internal fun MainActivity.modeHint(smart: Boolean = false) {
@@ -74,7 +75,9 @@ internal fun MainActivity.modeHint(smart: Boolean = false) {
         !ready || demo -> note("只读预览 · 未连接可写模块")
         smart && !pSmart -> note(getString(R.string.ia_smart_only))
         !smart && !pCap -> note(if (conf["STRATEGY"] == "cap") "等待守护载入固定限频，请刷新状态" else "只读 · 切回固定限频后可调整，设置已保留")
-        !active -> note("守护未运行 · 保存后下次启动生效")
+        !active -> note(getString(R.string.ctrl_inactive))
+        status["cpu_control"] == "pending" || status["handoff_pending"] == "1" -> note(getString(R.string.ctrl_settling))
+        !smart && status["state"] in setOf("game", "full") -> note(getString(R.string.ctrl_suspended))
     }
 }
 
@@ -118,7 +121,9 @@ internal class PolicyForm(
     private val store = a.policyData
     private val draft = store.drafts.getOrPut(id) { mutableMapOf() }
     val pending get() = draft.isNotEmpty()
-    val canEdit get() = allowed && a.pWritable && a.route == page && a.args == argument && a.policyData === store
+    // 可编辑的是偏好草稿；游戏、满血或临时交权不等于停止或不支持。
+    val canEdit get() = allowed && a.pWritable && a.status.running() &&
+        a.route == page && a.args == argument && a.policyData === store
     val patch: Fields get() = draft.toMap()
     fun value(k: String, fallback: String = "") = draft[k] ?: source[k].orEmpty().ifEmpty { fallback }
     fun n(k: String, default: Int = 0) = value(k).toIntOrNull() ?: default
@@ -173,7 +178,9 @@ internal class PolicyForm(
                custom: (() -> Unit)? = null, after: (() -> Unit)? = null) {
         if (!pending) return
         if (error != null) a.note(error)
-        a.button("保存更改", canEdit && error == null && batch.isNotEmpty()) {
+        val waiting = page.isControlPage() && a.status.controlHandoff()
+        if (waiting) a.note(a.getString(R.string.ctrl_retry))
+        a.button("保存更改", !waiting && canEdit && error == null && batch.isNotEmpty()) {
             fun submit() {
                 if (!canEdit || error != null || !pending) return
                 if (custom != null) custom() else a.save(batch) { reset(); after?.invoke() }

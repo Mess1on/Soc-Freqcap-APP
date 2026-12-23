@@ -126,7 +126,7 @@ internal class CouiHost(private val ui: MainActivity) {
             cardOpacity = (paper?.style?.cards ?: 100) / 100f,
             onTab = { if (epoch == from) tab(it) }, onBack = { if (epoch == from) back() },
             onControlSearch = if (route == "home") ({ if (epoch == from) searchFeatures() }) else null,
-            onRefresh = if (route in setOf("home", "features", "monitor", "energy", "logs", "readback", "cfg_freq", "cfg_limits")) ::refreshPage else null,
+            onRefresh = if (route.isControlPage() || route in setOf("home", "monitor", "energy", "logs", "readback")) ::refreshPage else null,
             search = when {
                 route == "apps" || route == "white" -> { q ->
                     if (epoch == from) couiBookSearch(q) else emptyList()

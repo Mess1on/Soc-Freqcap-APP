@@ -199,7 +199,16 @@ internal class MainActivity:ComponentActivity(){
         super.onSaveInstanceState(out)
     }
     override fun onActivityResult(request:Int,result:Int,data:Intent?){super.onActivityResult(request,result,data);if(request==BackgroundEditor.PICK)paper.receive(result,data)}
-    override fun onResume(){super.onResume();syncMotion();couiHost?.refresh();started=true;if(route=="access")render();GameWatchService.syncPanelRecents(this);main.removeCallbacks(tick);main.postDelayed(tick,900)}
+    override fun onResume(){
+        super.onResume();syncMotion();couiHost?.refresh();started=true
+        if(route=="access")render()
+        // R4/R3 能力在守护重启或模块交接后会变化；不能复用进程创建时的旧快照。
+        // 回到 App 时重新读取 status/conf，避免“守护未开放”长期灰掉实际可用开关。
+        if(!demo && !busy) {
+            if(connected) refreshConnected() else connect()
+        }
+        GameWatchService.syncPanelRecents(this);main.removeCallbacks(tick);main.postDelayed(tick,900)
+    }
     override fun onPause(){
         started=false;main.removeCallbacks(tick)
         if(!coui){stopEntrance();dock.settle(index)}
@@ -362,12 +371,12 @@ internal class MainActivity:ComponentActivity(){
         }
         when(route){
             "fas" -> scanGames()
-            "tuning" -> loadPolicyKernel()
             "apps","sleep","white"->if(ready)readBook()
             "logs"->if(ready && !busy)readLogs()
             "home","monitor"->poll()
             "quota","ai"->if(ready)queryGuestQuota()
         }
+        if (route.isControlPage()) poll()
     }
     fun render(keep:Boolean=true,position:Int=0,direction:Int=0){
         if(isFinishing||isDestroyed)return
@@ -417,7 +426,7 @@ internal class MainActivity:ComponentActivity(){
         when(route){
             "fas" -> if (!policyData.games.isNullOrEmpty()) bar.addView(iconButton("search", "搜索游戏") { searchGames() },lp(dp(48),dp(48)))
             "apps","white"->bar.addView(iconButton("search","搜索应用"){searchBook()},lp(dp(48),dp(48)))
-            "home","features","monitor","energy","logs","readback","cfg_freq","cfg_limits"->
+            "home","features","monitor","energy","logs","readback","cfg_freq","cfg_limits","tuning","threads","cfg_threads","limiter","cfg_fas"->
                 bar.addView(iconButton("refresh",if(demo)"刷新：确认连接本机模块" else "刷新"){refreshPage()},lp(dp(48),dp(48)))
         }
         if(primary)tabHeader.addView(bar,FrameLayout.LayoutParams(-1,-1))
@@ -520,7 +529,7 @@ internal class MainActivity:ComponentActivity(){
                 render()
                 if(ready)when(route){
                     "fas" -> scanGames()
-                    "tuning" -> loadPolicyKernel()
+                    "tuning" -> poll()
                     "apps","sleep","white"->readBook()
                     "home","monitor"->if(status.running() && !restrictedCpu && !status.hasCompleteCoreSample())poll()
                     "logs"->readLogs()
@@ -580,8 +589,53 @@ internal class MainActivity:ComponentActivity(){
             }
         }
     }
+    // 只读状态与内核节点。常规轮询不设 pending，避免按下开关时被刷新锁住。
+    private fun pollControls() {
+        if (modal != null || couiHost?.showing == true) return
+        val from = epoch
+        val pageName = route
+        polling = true
+        io.execute {
+            val result = runCatching {
+                val st = fields(api("status"))
+                check(st["alive"] in setOf("0", "1"))
+                val kernel = if (pageName == "tuning") runCatching { api("ktune_info") }.getOrNull() else null
+                val groups = if (pageName == "tuning" && st.offersControl("r4_cpuset")) {
+                    val r = RootShell.execSync(CPUSET_READ, 4000)
+                    if (r.ok()) parseGroupRanges(r.out.orEmpty()) else emptyMap()
+                } else emptyMap()
+                Triple(st, kernel, groups)
+            }
+            main.post {
+                polling = false
+                if (!started || isDestroyed || isFinishing || !ready || pending || from != epoch ||
+                    modal != null || couiHost?.showing == true) return@post
+                result.onSuccess { (st, kernel, groups) ->
+                    val old = status
+                    if (old["pid"] != st["pid"] || old.cpuMode() != st.cpuMode() || old["strat"] != st["strat"]) {
+                        refreshConnected()
+                        return@post
+                    }
+                    val data = policyData
+                    val changed = old.controlsChanged(st, pageName) || (pageName == "tuning" &&
+                        ((kernel != null && data.kernel != kernel) || data.groupRanges != groups))
+                    status = st
+                    if (pageName == "tuning") {
+                        if (kernel != null) data.kernel = kernel
+                        data.groupRanges = groups
+                    }
+                    if (changed) render()
+                }.onFailure { currentError = "状态读取失败，请刷新" }
+            }
+        }
+    }
     fun poll(){
-        if(!started||!ready||polling||pending||route !in listOf("home","monitor","readback","energy"))return
+        if(!started||!ready||polling||pending)return
+        if(route.isControlPage()){
+            pollControls()
+            return
+        }
+        if(route !in listOf("home","monitor","readback","energy"))return
         polling=true;val e=epoch;val live=route in listOf("home","monitor")
         io.execute{
             val result=runCatching{
@@ -614,6 +668,9 @@ internal class MainActivity:ComponentActivity(){
     }
     fun mutate(label:String,vararg words:String,after:(()->Unit)?=null){
         if(!ready||busy||words.isEmpty())return
+        if (route.isControlPage() && words[0] == "conf_set_many" && status.controlHandoff()) {
+            toast(getString(R.string.ctrl_retry)); poll(); return
+        }
         val e=epoch;val base=conf;val shown=status;showBusy("$label…")
         io.execute{
             val result=runCatching{
@@ -623,6 +680,10 @@ internal class MainActivity:ComponentActivity(){
                     it.substringBefore('=') to it.substringAfter('=')
                 } else emptyMap()
                 val restricted=before.restrictedCpu() || shown.restrictedCpu()
+                if (restricted && changes.isNotEmpty()) {
+                    if (before.controlHandoff()) error(getString(R.string.ctrl_retry))
+                    check(shown["pid"] == before["pid"]) { "守护已重启，请刷新再试" }
+                }
                 if (restricted) {
                     check(write !in setOf("preset_apply","cat_set_many") && (write!="cat_set" || words.getOrNull(2)=="gpu")) { "控制能力已变化，请刷新" }
                     if (write=="conf_set_many" || write=="conf_import_many") {

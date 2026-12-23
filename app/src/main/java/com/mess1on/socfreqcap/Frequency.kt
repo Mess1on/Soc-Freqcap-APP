@@ -201,7 +201,11 @@ internal fun Fields.restrictedSaveAllowed(config: Fields, changes: Fields): Bool
             if (changes["FAS_ENABLED"] == "1" && (changes["FAS_OBSERVE"] ?: config["FAS_OBSERVE"]) != "1") return false
         } else if (get("strat") != "0") return false
     }
-    if (changes["KT_CPUSET"] == "1" && (changes["KERNEL_TUNE"] ?: config["KERNEL_TUNE"]) != "3") return false
+    if (changes["KT_CPUSET"] == "1" || changes["BIG_OFFLINE"] == "1" || changes["KERNEL_TUNE"] == "3") {
+        val next = config + changes
+        if (changes["KT_CPUSET"] == "1" && next["KERNEL_TUNE"] != "3") return false
+        if (next["KT_CPUSET"] == "1" && next["KERNEL_TUNE"] == "3" && next["BIG_OFFLINE"] == "1") return false
+    }
     if (changes["BIG_MIN"] == "1" || changes["BIG_OFFLINE"] == "1") {
         val next = config + changes
         if (next["BIG_MIN"] == "1" && next["BIG_OFFLINE"] == "1") return false

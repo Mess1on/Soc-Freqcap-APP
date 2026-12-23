@@ -2,7 +2,7 @@
 package com.mess1on.socfreqcap
 
 internal fun MainActivity.limiterPage() {
-    val supported = !capOnly || status.r4("r4_limiter")
+    val supported = !capOnly || status.offersControl("r4_limiter")
     if (supported) modeHint()
     val f = PolicyForm(this, fixedToolsEditable && supported)
     card {

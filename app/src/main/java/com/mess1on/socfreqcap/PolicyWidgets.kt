@@ -18,5 +18,6 @@ internal fun MainActivity.loadPolicyKernel() {
     fetch("读取调速器参数", { api("ktune_info") }) { raw ->
         data.kernel = raw
         render()
+        poll()
     }
 }

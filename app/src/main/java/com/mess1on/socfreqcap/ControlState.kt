@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+package com.mess1on.socfreqcap
+
+// 瞬态交权只影响当前执行权，不应该让设备已经声明的开关消失。
+// 仅用于展示、编辑草稿；提交仍要拿新快照重新走 restrictedSaveAllowed。
+internal fun Fields.offersControl(flag: String): Boolean = r4(flag) || (
+    running() && downOnlyCpu() && this["cap_only"] == "1" && this["sf_options"] == "1" &&
+        this["cpu_control"] == "pending" && this[flag] == "1" && number("pid") > 1
+    )
+
+internal fun Fields.controlHandoff() = this["cpu_control"] == "pending" || this["handoff_pending"] == "1"
+
+internal fun String.isControlPage() = when (this) {
+    "features", "cfg_freq", "cfg_limits", "threads", "cfg_threads", "tuning", "limiter", "fas", "cfg_fas" -> true
+    else -> false
+}
+
+private val controls = listOf("alive", "paused", "disabled", "safemode", "pid", "strat", "cap_only", "sf_options",
+    "cpu_control", "cpu_system", "cpu_downonly", "handoff_pending", "r4_kernel", "r4_cpuset", "r4_boost",
+    "r4_min", "r4_offline", "r4_threads", "r4_limiter", "ta_tune_api", "r4_fas", "fas_api", "fas_tune_api")
+
+internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
+    if (controls.any { this[it] != next[it] }) return true
+    if ((this["state"] in setOf("full", "game")) != (next["state"] in setOf("full", "game"))) return true
+    val keys = when (page) {
+        "tuning" -> listOf("kt_active", "kt_cpuset_state", "kt_cpuset_active", "ta_pending", "screen", "state")
+        "threads" -> listOf("ta_scene", "ta_state", "ta_why", "state")
+        "cfg_limits" -> listOf("r4_min_state", "r4_offline_state", "gbo", "gbo_detail")
+        "limiter" -> listOf("lim", "lmwhy", "lmsrc")
+        "fas" -> listOf("fas_state", "fas_effective", "fas_pending")
+        else -> return false
+    }
+    return keys.any { this[it] != next[it] }
+}
+
+internal enum class GroupEffect { DISABLED, CUSTOM_REQUIRED, OFFLINE, SUSPENDED, BLOCKED, APPLIED, WAITING }
+internal fun Fields.groupEffect(mode: Int, requested: Boolean, offline: Boolean) = when {
+    !requested -> GroupEffect.DISABLED
+    mode != 3 -> GroupEffect.CUSTOM_REQUIRED
+    offline -> GroupEffect.OFFLINE
+    !running() || this["state"] != "normal" || this["screen"] != "on" || this["handoff_pending"] == "1" ||
+        this["cpu_control"] == "pending" || number("ta_pending") > 0 -> GroupEffect.SUSPENDED
+    this["kt_cpuset_state"] == "blocked" -> GroupEffect.BLOCKED
+    this["kt_cpuset_state"] == "active" && this["kt_cpuset_active"] == "1" -> GroupEffect.APPLIED
+    else -> GroupEffect.WAITING
+}
+
+internal val groupNames = listOf("foreground", "background", "system-background", "restricted", "top-app")
+internal val CPUSET_READ = """
+    for group in ${groupNames.joinToString(" ")}; do
+        if read -r cpus < "/dev/cpuset/${'$'}group/cpus"; then
+            printf '%s=%s\n' "${'$'}group" "${'$'}cpus"
+        fi
+    done
+""".trimIndent()
+private val mask = Regex("[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*")
+internal fun parseGroupRanges(raw: String): Fields = fields(raw).filter { (k, v) ->
+    k in groupNames && v.length <= 128 && v.matches(mask)
+}
+
+internal fun groupChange(on: Boolean): Fields = if (on) mapOf("KERNEL_TUNE" to "3", "KT_CPUSET" to "1")
+    else mapOf("KT_CPUSET" to "0")

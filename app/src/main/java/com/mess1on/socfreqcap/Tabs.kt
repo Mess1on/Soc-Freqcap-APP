@@ -68,10 +68,10 @@ internal fun featureGroups(
         )),
         FeatureGroup(R.string.ia_fixed, listOf(
             Feature("cfg_freq", R.string.ia_cap, frequencyHint, if (systemCpu) "gpu" else "cpu"),
-            Feature("limiter", R.string.ia_limiter, hint(status.r4("r4_limiter"), R.string.ia_limiter_view, R.string.ia_limiter_hint), "gauge"),
+            Feature("limiter", R.string.ia_limiter, hint(status.offersControl("r4_limiter"), R.string.ia_limiter_view, R.string.ia_limiter_hint), "gauge"),
             Feature("fas", R.string.ia_fas, hint(status.r4FasTuning(config), R.string.ia_observe, R.string.ia_fas_hint), "game"),
-            Feature("threads", R.string.ia_threads, hint(status.r4("r4_threads"), R.string.ia_thread_view, R.string.ia_thread_hint), "cpu"),
-            Feature("tuning", R.string.ia_tuning, hint(status.r4("r4_kernel"), R.string.ia_kernel_view, R.string.ia_tuning_hint), "gear"),
+            Feature("threads", R.string.ia_threads, hint(status.offersControl("r4_threads"), R.string.ia_thread_view, R.string.ia_thread_hint), "cpu"),
+            Feature("tuning", R.string.ia_tuning, hint(status.offersControl("r4_kernel"), R.string.ia_kernel_view, R.string.ia_tuning_hint), "gear"),
         )),
         FeatureGroup(R.string.ia_smart, listOf(
             Feature("monitor", R.string.ia_monitor, R.string.ia_monitor_hint, "chart"),

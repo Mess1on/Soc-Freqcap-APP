@@ -56,9 +56,9 @@ internal fun MainActivity.limitsPage() {
         else row(this,"名单游戏","默认撤回日常限频，保留温控",icon="game")
     }
     section("核心控制")
-    val boost = !capOnly || status.r4("r4_boost")
-    val offline = !capOnly || status.r4("r4_offline")
-    val minimum = !capOnly || status.r4("r4_min")
+    val boost = !capOnly || status.offersControl("r4_boost")
+    val offline = !capOnly || status.offersControl("r4_offline")
+    val minimum = !capOnly || status.offersControl("r4_min")
     card {
         fun control(key: String, title: String, detail: String, supported: Boolean, other: String? = null, state: String? = null) {
             if (!supported) {
@@ -66,7 +66,9 @@ internal fun MainActivity.limitsPage() {
                 return
             }
             val readback = state?.takeIf { capOnly }?.let { "\n当前回读 · ${status[it].orEmpty().ifBlank { "—" }}" }.orEmpty()
-            toggle(this, title, detail + readback, f.on(key), f.canEdit && fixedToolsEditable && key in conf) { on ->
+            val conflict = key == "BIG_OFFLINE" && !f.on(key) && f.on("KT_CPUSET") && f.n("KERNEL_TUNE") == 3
+            val hint = if (conflict) getString(R.string.group_offline) else detail + readback
+            toggle(this, title, hint, f.on(key), !conflict && f.canEdit && fixedToolsEditable && key in conf) { on ->
                 if (on && other != null) f.put(other, "0", "0")
                 f.stage(key, if (on) 1 else 0, 0)
             }
@@ -82,7 +84,7 @@ internal fun MainActivity.limitsPage() {
 }
 
 internal fun MainActivity.kernelPage() {
-    val supported = !capOnly || status.r4("r4_kernel")
+    val supported = !capOnly || status.offersControl("r4_kernel")
     if (supported) modeHint()
     val data = policyData
     val f = PolicyForm(this, fixedToolsEditable && supported)
@@ -115,19 +117,49 @@ internal fun MainActivity.kernelPage() {
             f.stage("KERNEL_TUNE", if (on) selected else 0, 0)
         }
         segmentControl(labels, selected - 1, editable && mode > 0, this) { index ->
-            if (index in labels.indices) f.stage("KERNEL_TUNE", index + 1, 0)
+            if (index in labels.indices) {
+                if (index != 2 && f.on("KT_CPUSET") && (!capOnly || status.offersControl("r4_cpuset"))) {
+                    f.put("KT_CPUSET", "0", "0")
+                }
+                f.stage("KERNEL_TUNE", index + 1, 0)
+            }
+        }
+    }
+    val canGroup = supported && (!capOnly || status.offersControl("r4_cpuset")) && "KT_CPUSET" in conf
+    val offline = f.on("BIG_OFFLINE")
+    val requested = f.on("KT_CPUSET")
+    val effect = status.groupEffect(mode, requested, offline)
+    card {
+        val hint = when {
+            !canGroup -> R.string.group_unsupported
+            offline -> R.string.group_offline
+            "KT_CPUSET" in f.patch || (requested && "KERNEL_TUNE" in f.patch) -> R.string.group_draft
+            else -> when (effect) {
+                GroupEffect.DISABLED -> R.string.group_enable
+                GroupEffect.CUSTOM_REQUIRED -> R.string.group_custom
+                GroupEffect.OFFLINE -> R.string.group_offline
+                GroupEffect.SUSPENDED -> R.string.group_pause
+                GroupEffect.BLOCKED -> R.string.group_blocked
+                GroupEffect.APPLIED -> R.string.group_active
+                GroupEffect.WAITING -> R.string.group_wait
+            }
+        }
+        toggle(this, "自适配 cpuset", getString(hint), requested && mode == 3,
+            editable && canGroup && (!offline || (requested && mode == 3))) { on ->
+            groupChange(on).forEach { (key,value) -> f.put(key,value,"0") }
+            render()
+        }
+    }
+    f.finish(if (effect == GroupEffect.OFFLINE) getString(R.string.group_offline) else null)
+    if (data.groupRanges.isNotEmpty()) {
+        section(getString(R.string.group_live))
+        card {
+            for (name in groupNames) data.groupRanges[name]?.let { policyReading(this, name, it) }
         }
     }
     if (mode == 3) {
         section("自定义", if (!supported) "已保存 · 只读" else "−1 跟随预设")
         card {
-            val canGroup = !capOnly || status.r4("r4_cpuset")
-            val groupHint = when {
-                !canGroup -> "本机未开放可调分组"
-                status["kt_cpuset_active"] == "1" -> "已按本机拓扑收窄任务组，未修改最前台应用组"
-                else -> "按现有范围分配核心，游戏和熄屏时交还系统"
-            }
-            f.flag(this, "KT_CPUSET", "自适配 cpuset", groupHint, enabled = canGroup)
             if ("KT_HISPEED" in conf) f.number(this, "KT_HISPEED", "hispeed_load", 100, "%")
             for (rank in 0..3) {
                 if ("KT_UP$rank" in conf) f.number(this, "KT_UP$rank", "簇 $rank 升频", 20000, "µs")
@@ -135,7 +167,6 @@ internal fun MainActivity.kernelPage() {
             }
         }
     }
-    f.finish()
     section("预设说明", if (!supported) "仅供参考" else "")
     card {
         row(this, labels[0], "WALT 与 sugov_ext 的升频间隔为 500 µs，保留原降频间隔。")
@@ -155,7 +186,7 @@ internal fun MainActivity.kernelPage() {
 private val threadDefaults = mapOf("THREAD_MAINT" to 0, "THREAD_IO" to 0, "THREAD_RENDER" to 0,
     "THREAD_WORK" to 0, "THREAD_SCAN_SEC" to 8, "THREAD_DELAY_SEC" to 0)
 
-private val MainActivity.threadSupported get() = !capOnly || status.r4("r4_threads")
+private val MainActivity.threadSupported get() = !capOnly || status.offersControl("r4_threads")
 private val MainActivity.threadAdvanced get() = threadSupported && status["ta_tune_api"] == "1" && threadDefaults.keys.all { it in conf }
 
 internal fun MainActivity.threadPage() {
