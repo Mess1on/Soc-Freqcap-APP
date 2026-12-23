@@ -47,39 +47,56 @@ internal fun MainActivity.strengthCard(f: PolicyForm, supported: Set<String>) {
 internal fun MainActivity.limitsPage() {
     modeHint()
     val f=PolicyForm(this,pCap)
+    sceneEditor(false)
     section("场景保护")
     card {
-        row(this, "场景配置", "按场景调整 CPU、GPU 和超大核", "编辑", icon = "sliders", link = true) { go("cfg_state", "场景") }
         toggle(this,"熄屏保持封顶","关闭后交还系统",f.value("SCREEN_POLICY","cap")!="uncap",f.canEdit && "SCREEN_POLICY" in conf){
             f.put("SCREEN_POLICY",if(it)"cap" else "uncap","cap");render()
         }
         if(restrictedCpu)row(this,"游戏与满血应用",if(status.r4Fas())"撤回日常上限，FAS 参与游戏时由其接管" else if(downOnlyCpu)"仅撤回模块持有的 CPU / GPU 上限" else "撤回日常 GPU 上限，交还系统调度",icon="game")
         else row(this,"名单游戏","默认撤回日常限频，保留温控",value = "游戏名单",icon="game",link=true) { go("fas", getString(R.string.ia_fas)) }
     }
-    section("核心控制")
+    f.finish()
+}
+
+internal val coreLabels = mapOf(
+    "GPU_BOOST_OFF" to R.string.core_boost_off,
+    "BIG_OFFLINE" to R.string.core_offline,
+    "BIG_MIN" to R.string.core_min,
+    "KT_CPUSET" to R.string.core_cpuset,
+)
+
+internal fun MainActivity.coreControls(f: PolicyForm) {
+    section(getString(R.string.core_title), if (pCap) "" else getString(R.string.ia_fixed_only))
     val boost = !capOnly || status.offersControl("r4_boost")
     val offline = !capOnly || status.offersControl("r4_offline")
     val minimum = !capOnly || status.offersControl("r4_min")
     card {
-        fun control(key: String, title: String, detail: String, supported: Boolean, other: String? = null, state: String? = null) {
+        fun control(key: String, detail: String, supported: Boolean, other: String? = null) {
+            val title = getString(coreLabels.getValue(key))
             if (!supported) {
                 row(this, title, detail, value = "系统管理")
                 return
             }
-            val conflict = key == "BIG_OFFLINE" && !f.on(key) && f.on("KT_CPUSET") && f.n("KERNEL_TUNE") == 3
-            val hint = if (conflict) getString(R.string.group_offline) else detail
-            toggle(this, title, hint, f.on(key), !conflict && f.canEdit && fixedToolsEditable && key in conf) { on ->
+            val switching = key == "BIG_OFFLINE" && conf[key] != "1" && conf.usesCustomCpuset()
+            val canSwitch = !switching || !capOnly ||
+                (status.offersControl("r4_kernel") && status.offersControl("r4_cpuset"))
+            val hint = when {
+                !canSwitch -> getString(R.string.core_group_unavailable)
+                switching -> getString(R.string.core_group_switch)
+                else -> detail
+            }
+            toggle(this, title, hint, f.on(key), canSwitch && f.canEdit && fixedToolsEditable && key in conf) { on ->
                 if (on && other != null) f.put(other, "0", "0")
                 f.stage(key, if (on) 1 else 0, 0)
             }
         }
-        control("GPU_BOOST_OFF", "禁止 GPU Boost", "抑制低负载抬频，游戏、满血和熄屏时交还系统。", boost)
-        control("BIG_OFFLINE", "超大核离线", "日常关闭超大核，游戏或满血时恢复在线。", offline, "BIG_MIN".takeIf { minimum }, "r4_offline_state")
-        control("BIG_MIN", "超大核最低频", "保持核心在线，将超大核上限限制到最低可用频点。", minimum, "BIG_OFFLINE".takeIf { offline }, "r4_min_state")
+        control("GPU_BOOST_OFF", "抑制低负载抬频，游戏、满血和熄屏时交还系统。", boost)
+        control("BIG_OFFLINE", "日常关闭超大核，游戏或满血时恢复在线。", offline, "BIG_MIN".takeIf { minimum })
+        control("BIG_MIN", "保持核心在线，将超大核上限限制到最低可用频点。", minimum, "BIG_OFFLINE".takeIf { offline })
         if (capOnly && !boost && !offline && !minimum) body(this, "当前守护不接管 Boost、核心在线状态或最低频率。旧配置不会生效。")
         else row(this, "CPU 下限", value = "系统管理")
     }
-    f.finish()
 }
 
 internal fun MainActivity.kernelPage() {

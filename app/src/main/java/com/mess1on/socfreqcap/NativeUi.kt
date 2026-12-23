@@ -271,10 +271,14 @@ internal fun MainActivity.slider(box:LinearLayout,title:String,sub:String,value:
             override fun onProgressChanged(s:SeekBar,p:Int,fromUser:Boolean){
                 val n=range.first+p*step;valText.text="$n$unit"
                 if(Build.VERSION.SDK_INT>=30)s.stateDescription=valText.text
-                if(fromUser && !held && enabled)change(n)
+                if(fromUser && !held && enabled)commitLater { change(n) }
             }
             override fun onStartTrackingTouch(s:SeekBar){held=true}
-            override fun onStopTrackingTouch(s:SeekBar){held=false;if(enabled)change(range.first+s.progress*step)}
+            override fun onStopTrackingTouch(s:SeekBar){
+                held=false
+                val n=range.first+s.progress*step
+                if(enabled)commitLater { change(n) }
+            }
         })
     }
     r.addView(seek,lp(-1,dp(48)));box.addView(r,lp())

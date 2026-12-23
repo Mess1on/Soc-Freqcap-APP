@@ -10,6 +10,19 @@ internal val genericSaver = mapOf(
     "CPU_PCT_LITTLE" to "80", "GPU_PCT" to "49",
 )
 
+/** 不补造中间簇，不把预设用作写入策略、温控或内核参数的入口。 */
+internal fun presetCaps(preset: Fields, index: Int, keys: Set<String>): Fields? {
+    if (keys.isEmpty() || !genericSaver.keys.containsAll(keys)) return null
+    val mode = listOf("sav", "bal").getOrNull(index) ?: return null
+    if (preset["none"] == "1") return if (index == 0) genericSaver.filterKeys { it in keys } else null
+    return keys.associateWith { key ->
+        val axis = if (key == "GPU_PCT") "gpu" else key.removePrefix("CPU_PCT_").lowercase()
+        val value = preset["${mode}_$axis"] ?: return null
+        if (value.toIntOrNull() !in 1..100 || value.toInt().toString() != value) return null
+        value
+    }
+}
+
 /** Only compare mapped, configured domains. Never infer a scene from strength alone. */
 internal fun presetSelection(preset: Fields, values: Fields, keys: Set<String>): Int {
     if (keys.isEmpty()) return -1

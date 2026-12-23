@@ -35,6 +35,39 @@ class ControlStateTest {
         assertFalse(live.restrictedSaveAllowed(conf + groupChange(true),mapOf("BIG_OFFLINE" to "1")))
         assertTrue(live.restrictedSaveAllowed(conf + groupChange(true),groupChange(false)))
     }
+    @Test fun offlineSwitchIncludesOnlyTheActiveGroupAndPreservesFrequencyDraft() {
+        val current = conf + groupChange(true) + fields("CPU_PCT_BIG=49\nBIG_MIN=1\nGPU_BOOST_OFF=1")
+        val device = live + fields("cpukey_6=CPU_PCT_BIG\ncpu_6=4320000")
+        val draft = mapOf("BIG_OFFLINE" to "1", "BIG_MIN" to "0", "CPU_PCT_BIG" to "45")
+        val batch = frequencyBatch(current, draft)
+        assertEquals(draft + ("KT_CPUSET" to "0"), batch)
+        assertTrue(device.restrictedSaveAllowed(current, batch))
+        assertFalse(device.restrictedSaveAllowed(current, draft))
+        assertFalse((device - "r4_cpuset").restrictedSaveAllowed(current, batch))
+        assertFalse(gap.restrictedSaveAllowed(current, batch))
+        assertFalse((device + ("strat" to "1")).restrictedSaveAllowed(current, batch))
+        assertEquals("3", (current + batch)["KERNEL_TUNE"])
+        assertEquals("1", (current + batch)["GPU_BOOST_OFF"])
+        assertFalse("KT_CPUSET" in draft)
+    }
+    @Test fun cancellingOfflineDoesNotSilentlyDisableCpuset() {
+        val current = conf + groupChange(true)
+        val draft = mapOf("BIG_OFFLINE" to "1")
+        assertEquals(draft + ("KT_CPUSET" to "0"), frequencyBatch(current, draft))
+        assertTrue(frequencyBatch(current, emptyMap()).isEmpty())
+        for (other in listOf("GPU_BOOST_OFF", "BIG_MIN", "GPU_PCT")) {
+            val only = mapOf(other to "1")
+            assertEquals(only, frequencyBatch(current, only))
+        }
+        assertEquals(draft, frequencyBatch(current + ("KERNEL_TUNE" to "2"), draft))
+        assertEquals(draft, frequencyBatch(conf, draft))
+        assertEquals(groupChange(false), frequencyBatch(current, groupChange(false)))
+    }
+    @Test fun coreUpdatesRefreshFrequencyOnly() {
+        val changed = live + ("r4_offline_state" to "offline")
+        assertTrue(live.controlsChanged(changed, "cfg_freq"))
+        assertFalse(live.controlsChanged(changed, "cfg_limits"))
+    }
     @Test fun readbackIsIndependentFromSavedValue() {
         val active = live + fields("kt_cpuset_state=active\nkt_cpuset_active=1")
         assertEquals(GroupEffect.APPLIED,active.groupEffect(3,true,false))

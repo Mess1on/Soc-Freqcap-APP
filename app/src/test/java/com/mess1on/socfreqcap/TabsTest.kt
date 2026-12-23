@@ -72,6 +72,20 @@ class TabsTest {
             assertEquals("features", nav.route)
         }
     }
+    @Test fun fixedSceneStaysInLimits() {
+        val nav = Navigation()
+        nav.open("features")
+        nav.open("cfg_limits")
+        nav.open("cfg_fixed_scene", arg = "VIDEO", position = 129)
+        assertEquals("cfg_freq", nav.history.last().name)
+        assertTrue(nav.backWithinPage)
+        nav.back()
+        assertEquals("cfg_limits", nav.route)
+        assertEquals("", nav.args)
+        assertEquals(129, nav.history.last().y)
+        nav.back()
+        assertEquals("features", nav.route)
+    }
     @Test fun selectedEditorsReturnToTheirOwnList() {
         val nav = Navigation()
         nav.open("features")

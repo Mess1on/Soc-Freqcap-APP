@@ -84,6 +84,7 @@
     <string name="ia_state">Load state</string>
     <string name="ia_category">App category</string>
     <string name="ia_scene">Preset</string>
+    <string name="ia_cap_preset">Frequency preset</string>
     <string name="ia_load_preset">View presets</string>
     <string name="ia_saver">Power saver</string>
     <string name="ia_balanced">Balanced</string>
@@ -145,7 +146,16 @@
     <string name="ctrl_suspended">Android controls this scene. Saved daily settings apply when conditions allow.</string>
     <string name="group_enable">Enabling switches to Custom on save. The top-app group is unchanged.</string>
     <string name="group_draft">Pending · The selected mode and cpuset setting will be saved together</string>
-    <string name="group_offline">Incompatible with offline prime cores. Turn one option off first.</string>
+    <string name="group_offline">Turn off Offline prime cores under Frequency limits → Limits before enabling adaptive cpuset.</string>
+    <string name="core_title">Core controls</string>
+    <string name="core_boost_off">Disable GPU Boost</string>
+    <string name="core_offline">Offline prime cores</string>
+    <string name="core_min">Prime cores at minimum frequency</string>
+    <string name="core_cpuset">Adaptive cpuset</string>
+    <string name="core_group_switch">Enabling this and saving turns off adaptive cpuset. Custom kernel parameters are preserved.</string>
+    <string name="core_group_unavailable">Adaptive cpuset cannot be switched here. Turn it off in kernel tuning first.</string>
+    <string name="core_on">On</string>
+    <string name="core_off">Off</string>
     <string name="group_custom">Saved but only applied in Custom mode.</string>
     <string name="group_pause">Paused until normal screen-on use resumes</string>
     <string name="group_blocked">Not applied: system restriction, external change or no narrower range needed</string>

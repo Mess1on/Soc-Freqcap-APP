@@ -84,6 +84,7 @@
     <string name="ia_state">负载档位</string>
     <string name="ia_category">应用分类</string>
     <string name="ia_scene">使用场景</string>
+    <string name="ia_cap_preset">频率预设</string>
     <string name="ia_load_preset">查看预设</string>
     <string name="ia_saver">省电</string>
     <string name="ia_balanced">均衡</string>
@@ -145,7 +146,16 @@
     <string name="ctrl_suspended">当前场景由系统接管，保存的日常设置将在场景允许后生效。</string>
     <string name="group_enable">开启时将切换至自定义档，保存后生效。不修改 top-app。</string>
     <string name="group_draft">待保存 · 将按选定档位和 cpuset 开关一起提交</string>
-    <string name="group_offline">与超大核离线互斥，请先关闭其中一项。</string>
+    <string name="group_offline">请先在「限频策略 → 频点」关闭超大核离线，再启用自适配 cpuset。</string>
+    <string name="core_title">核心控制</string>
+    <string name="core_boost_off">禁止 GPU Boost</string>
+    <string name="core_offline">超大核离线</string>
+    <string name="core_min">超大核最低频</string>
+    <string name="core_cpuset">自适配 cpuset</string>
+    <string name="core_group_switch">开启并保存后，将同时关闭自适配 cpuset，保留自定义内核参数。</string>
+    <string name="core_group_unavailable">当前无法切换自适配 cpuset，请先在内核调优中关闭它。</string>
+    <string name="core_on">开启</string>
+    <string name="core_off">关闭</string>
     <string name="group_custom">已保存开关，但仅在自定义档执行。</string>
     <string name="group_pause">当前暂停 · 恢复到亮屏日常场景后重试</string>
     <string name="group_blocked">分组未接管 · 系统限制、外部改写或分组无需收窄</string>

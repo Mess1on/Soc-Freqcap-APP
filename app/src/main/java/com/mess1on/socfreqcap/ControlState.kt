@@ -25,7 +25,7 @@ internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
     val keys = when (page) {
         "tuning" -> listOf("kt_active", "kt_cpuset_state", "kt_cpuset_active", "ta_pending", "screen", "state")
         "threads" -> listOf("ta_scene", "ta_state", "ta_why", "state")
-        "cfg_limits" -> listOf("r4_min_state", "r4_offline_state", "gbo", "gbo_detail")
+        "cfg_freq" -> listOf("r4_min_state", "r4_offline_state", "gbo", "gbo_detail")
         "limiter" -> listOf("lim", "lmwhy", "lmsrc")
         "fas" -> listOf("fas_state", "fas_effective", "fas_pending")
         else -> return false
@@ -57,6 +57,11 @@ private val mask = Regex("[0-9]+(-[0-9]+)?(,[0-9]+(-[0-9]+)?)*")
 internal fun parseGroupRanges(raw: String): Fields = fields(raw).filter { (k, v) ->
     k in groupNames && v.length <= 128 && v.matches(mask)
 }
+
+// 只在提交离线请求时联动关闭 cpuset；不写入草稿，取消离线不会留下隐式更改。
+internal fun Fields.usesCustomCpuset() = this["KERNEL_TUNE"] == "3" && this["KT_CPUSET"] == "1"
+internal fun frequencyBatch(config: Fields, draft: Fields): Fields =
+    if (draft["BIG_OFFLINE"] == "1" && config.usesCustomCpuset()) draft + ("KT_CPUSET" to "0") else draft
 
 internal fun groupChange(on: Boolean): Fields = if (on) mapOf("KERNEL_TUNE" to "3", "KT_CPUSET" to "1")
     else mapOf("KT_CPUSET" to "0")

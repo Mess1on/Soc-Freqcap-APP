@@ -23,7 +23,7 @@ internal class Navigation {
     val route get() = current.route
     val args get() = current.param
     val step get() = route in steps || (route == "quota" && current.name != "quota")
-    val backWithinPage get() = step || route in setOf("cfg_state", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
+    val backWithinPage get() = step || route in setOf("cfg_state", "cfg_fixed_scene", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
 
     fun open(name: String, title: String = "", arg: String = "", position: Int = 0): Boolean {
         val studio = current.name == "ai" || current.name == "ai_kin"
@@ -34,7 +34,7 @@ internal class Navigation {
             next in steps || (studio && next == "quota") -> current.name
             else -> when (next) {
                 "sleep" -> "apps"
-                "cfg_limits" -> "cfg_freq"
+                "cfg_limits", "cfg_fixed_scene" -> "cfg_freq"
                 "cfg_fas" -> "fas"
                 "cfg_threads" -> "threads"
                 "cfg_state" -> "smart"
@@ -48,7 +48,7 @@ internal class Navigation {
             // Keep the exact page object for StudioState and its wizard steps.
             val param = if (studio && pane.isNotEmpty()) current.param else targetArg
             if (pane == current.pane && param == current.param) return false
-            if (current.pane.isEmpty()) current.y = position
+            if (current.pane.isEmpty() || next == "cfg_fixed_scene") current.y = position
             current.pane = pane
             current.param = param
             return true
@@ -75,7 +75,7 @@ internal class Navigation {
         when {
             backWithinPage -> {
                 if (!step) current.param = ""
-                current.pane = ""
+                current.pane = if (route == "cfg_fixed_scene") "cfg_limits" else ""
             }
             stack.size == 2 -> stack.removeAt(1)
             else -> return false

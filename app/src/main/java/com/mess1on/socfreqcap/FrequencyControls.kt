@@ -45,10 +45,14 @@ private fun MainActivity.frequencySlider(
                 valueText.text = "$value%"
                 sub.text = preview(value)
                 if (Build.VERSION.SDK_INT >= 30) s.stateDescription = valueText.text
+                if (editable && fromUser && !tracking) commitLater { change(value) }
             }
-            override fun onStartTrackingTouch(s: SeekBar) = Unit
+            private var tracking = false
+            override fun onStartTrackingTouch(s: SeekBar) { tracking = true }
             override fun onStopTrackingTouch(s: SeekBar) {
-                if (editable) change(range.first + s.progress)
+                tracking = false
+                val value = range.first + s.progress
+                if (editable) commitLater { change(value) }
             }
         })
     }

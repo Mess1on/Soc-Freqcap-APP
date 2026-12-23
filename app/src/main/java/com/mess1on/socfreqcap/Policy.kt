@@ -10,13 +10,15 @@ internal fun MainActivity.drawPolicy() {
         return
     }
     when (history.last().name) {
-        "cfg_freq" -> segments("cfg_freq" to R.string.ia_freq, "cfg_limits" to R.string.ia_limits)
+        "cfg_freq" -> segments("cfg_freq" to R.string.ia_freq, "cfg_limits" to R.string.ia_limits,
+            selected = if (route == "cfg_fixed_scene") "cfg_limits" else route)
         "smart_settings" -> if (!restrictedCpu) {
             segments("cfg_learn" to R.string.ia_learn, "cfg_temp" to R.string.ia_temp)
         }
     }
     when (route) {
-        "smart", "cfg_state" -> sceneEditor(route == "smart" || pSmart)
+        "smart", "cfg_state" -> sceneEditor(true)
+        "cfg_fixed_scene" -> sceneEditor(false)
         "cfg_learn" -> learnPage()
         "cfg_temp" -> tempPage()
         "global" -> globalPage()
@@ -37,6 +39,8 @@ internal fun MainActivity.drawPolicy() {
 internal class PolicyState(val root: String?, val connected: Boolean, val cpuMode: CpuMode) {
     val drafts = mutableMapOf<String, MutableMap<String, String>>()
     var preset: Fields? = null
+    var customCaps: Fields? = null
+    var manualCaps = false
     var category: Fields? = null
     var categoryBasis = ""
     var games: Fields? = null
@@ -136,7 +140,7 @@ internal class PolicyForm(
     }
     fun stageStrength(values: Fields, supported: Set<String>) {
         if (!canEdit || !a.pCap || a.restrictedCpu || "PERF_STRENGTH" !in source) return
-        reset()
+        draft.keys.retainAll(coreLabels.keys)
         values.forEach { (key, value) -> if (key in supported) put(key, value) }
         val level = values.getValue("PERF_STRENGTH")
         // A caps-only request would reset the linkage, even at the same strength.
@@ -185,6 +189,10 @@ internal class PolicyForm(
             }
             if (confirm.isEmpty()) submit() else a.ask("保存更改？", confirm, "保存") { submit() }
         }
-        a.button("撤销更改", !a.busy, true) { reset(); a.render() }
+        a.button("撤销更改", !a.busy, true) {
+            reset()
+            if (page == "cfg_freq") { store.manualCaps = false; store.customCaps = null }
+            a.render()
+        }
     }
 }

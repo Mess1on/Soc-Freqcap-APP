@@ -16,6 +16,18 @@ class CapMathTest {
         assertEquals(-1, presetSelection(p, balanced, emptySet()))
         assertEquals(0, presetSelection(mapOf("none" to "1"), genericSaver, keys))
     }
+    @Test fun presetDraftUsesOnlyRealDomains() {
+        val keys = hw.values.toSet() + "GPU_PCT"
+        val draft = presetCaps(p, 0, keys)!!
+        assertEquals(keys, draft.keys)
+        assertEquals("52", draft["CPU_PCT_BIG"])
+        assertEquals("60", presetCaps(p, 1, keys)!!["GPU_PCT"])
+        assertNull(presetCaps(p, 2, keys))
+        assertNull(presetCaps(p, 0, keys + "CPU_PCT_MID"))
+        assertNull(presetCaps(p, 0, keys + "STRATEGY"))
+        assertNull(presetCaps(p + ("sav_gpu" to "101"), 0, keys))
+        assertNull(presetCaps(p + ("sav_gpu" to "01"), 0, keys))
+    }
     @Test fun onlyActiveClusters(){val r=strengthLimits(60,p,base,hw);assertFalse("CPU_PCT_MID" in r);assertEquals(4,r.size);assertEquals("72",r["CPU_PCT_BIG"])}
     @Test fun interpolation(){for((k,v) in mapOf(30 to 52,45 to 62,60 to 72,80 to 86,100 to 100))assertEquals(v.toString(),strengthLimits(k,p,base,hw)["CPU_PCT_BIG"])}
     @Test fun invalidInput(){assertTrue(runCatching{strengthLimits(29,p,base,hw)}.isFailure);assertTrue(runCatching{strengthLimits(60,p+("bal_big" to "122"),base,hw)}.isFailure)}

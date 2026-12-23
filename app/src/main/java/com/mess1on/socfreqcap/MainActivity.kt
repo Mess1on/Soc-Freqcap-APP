@@ -380,8 +380,18 @@ internal class MainActivity:ComponentActivity(){
         }
         if (route.isControlPage()) poll()
     }
+    // 液态滑杆按下时保留触摸目标，避免 removeAllViews 触发 CANCEL 后重入绘制。
+    internal val sliderGate = SliderGate()
+    internal fun endSlider(token: Any) {
+        if (sliderGate.end(token)) {
+            val from = epoch
+            main.post { if (from == epoch && sliderGate.consume()) render() }
+        }
+    }
     fun render(keep:Boolean=true,position:Int=0,direction:Int=0){
         if(isFinishing||isDestroyed)return
+        if (!coui && keep && sliderGate.defer()) return
+        sliderGate.consume()
         refreshReadings=null
         couiHost?.let { it.render();return }
         val animate=direction!=0
@@ -594,11 +604,13 @@ internal class MainActivity:ComponentActivity(){
     }
     // 只读状态与内核节点。常规轮询不设 pending，避免按下开关时被刷新锁住。
     private fun pollControls() {
-        if (modal != null || couiHost?.showing == true) return
+        if (modal != null || couiHost?.showing == true || sliderGate.active) return
         val from = epoch
         val pageName = route
+        val wantPreset = pageName == "cfg_freq" && policyData.preset == null
         polling = true
         io.execute {
+            val presets = if (wantPreset) runCatching { fields(api("preset_get")) }.getOrDefault(emptyMap()) else null
             val result = runCatching {
                 val st = fields(api("status"))
                 check(st["alive"] in setOf("0", "1"))
@@ -612,7 +624,7 @@ internal class MainActivity:ComponentActivity(){
             main.post {
                 polling = false
                 if (!started || isDestroyed || isFinishing || !ready || pending || from != epoch ||
-                    modal != null || couiHost?.showing == true) return@post
+                    sliderGate.active || modal != null || couiHost?.showing == true) return@post
                 result.onSuccess { (st, kernel, groups) ->
                     val old = status
                     if (old["pid"] != st["pid"] || old.cpuMode() != st.cpuMode() || old["strat"] != st["strat"]) {
@@ -620,7 +632,8 @@ internal class MainActivity:ComponentActivity(){
                         return@post
                     }
                     val data = policyData
-                    val changed = old.controlsChanged(st, pageName) || (pageName == "tuning" &&
+                    if (presets != null) data.preset = presets
+                    val changed = presets != null || old.controlsChanged(st, pageName) || (pageName == "tuning" &&
                         ((kernel != null && data.kernel != kernel) || data.groupRanges != groups))
                     status = st
                     if (pageName == "tuning") {

@@ -11,7 +11,57 @@ import android.widget.SeekBar
 
 // 只用于液态玻璃原生页面。COUI 的开关与滑条由 coui-preference 提供。
 internal fun MainActivity.styleSwitch(): Switch = if (glass) StyledSwitch(this) else Switch(this)
-internal fun MainActivity.styleSeek(): SeekBar = if (glass) StyledSeek(this) else SeekBar(this)
+internal fun MainActivity.styleSeek(): SafeSeek = if (glass) StyledSeek(this) else SafeSeek(this)
+
+/** DOWN 早于 SeekBar 的 startTracking；父容器截获时也可能收到 stopTracking。 */
+internal open class SafeSeek(private val owner: MainActivity) : SeekBar(owner) {
+    private var token: Any? = null
+    private var generation = 0
+    private var original = 0
+    private var up = false
+    protected open fun deliver(block: () -> Unit) = block()
+    fun commitLater(block: () -> Unit) {
+        if (token != null && !up) return
+        val seq = ++generation
+        val page = owner.epoch
+        owner.main.post {
+            if (generation == seq && isAttachedToWindow && token == null && owner.epoch == page &&
+                owner.started && isEnabled && !owner.busy && !owner.isFinishing && !owner.isDestroyed) deliver(block)
+        }
+    }
+    private fun finishGesture() {
+        val t = token ?: return
+        token = null
+        owner.endSlider(t)
+    }
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val action = event.actionMasked
+        if (action == MotionEvent.ACTION_DOWN && isEnabled) {
+            finishGesture()
+            generation++
+            original = progress
+            token = owner.sliderGate.begin()
+        }
+        up = action == MotionEvent.ACTION_UP
+        var handled = false
+        try {
+            handled = super.dispatchTouchEvent(event)
+            if (action == MotionEvent.ACTION_CANCEL && token != null) {
+                generation++
+                progress = original
+            }
+            return handled
+        } finally {
+            if (up || action == MotionEvent.ACTION_CANCEL || !handled) finishGesture()
+            up = false
+        }
+    }
+    override fun onDetachedFromWindow() {
+        generation++
+        finishGesture()
+        super.onDetachedFromWindow()
+    }
+}
 
 private class ControlSlot(val w:Int,val h:Int,val side:Int=0):ColorDrawable(Color.TRANSPARENT){
     override fun getIntrinsicWidth()=w
@@ -56,7 +106,7 @@ private class StyledSwitch(val ui:MainActivity):Switch(ui){
         c.restoreToCount(save)
     }
 }
-private class StyledSeek(val ui:MainActivity):SeekBar(ui){
+private class StyledSeek(val ui:MainActivity):SafeSeek(ui){
     private val f=ControlFinish(ui)
     private val inset=ui.dp(20)
     private val press=PressBubble(this,ui)
@@ -76,23 +126,24 @@ private class StyledSeek(val ui:MainActivity):SeekBar(ui){
     }
     override fun dispatchTouchEvent(event:MotionEvent):Boolean{
         sync();press.wave(event)
+        val handled=super.dispatchTouchEvent(event)
+        sync()
+        if(!handled && event.actionMasked==MotionEvent.ACTION_DOWN)press.clear(fraction())
+        return handled
+    }
+    override fun deliver(block: () -> Unit) {
         val epoch=ui.epoch
-        releasing=event.actionMasked==MotionEvent.ACTION_UP && isEnabled && ui.motion
+        releasing=isEnabled && ui.motion
         try{
-            val handled=super.dispatchTouchEvent(event)
+            block()
             val state=carry
-            if(state==null){
-                sync()
-                if(!handled && event.actionMasked==MotionEvent.ACTION_DOWN)press.clear(fraction())
-            }else if(ui.epoch==epoch && ui.motion && ui.glass && contentDescription!=null){
-                // 策略页会在 onStopTrackingTouch 中同步 render()。只把数值交给同页同一条，
-                // 不延迟保存、不再触发监听器，也不把旧 View 留在页面中。
+            if(state!=null && ui.epoch==epoch && ui.motion && ui.glass && contentDescription!=null){
+                // 事件分发结束后，仅将回弹数值交给同页的新控件。
                 val next=findReplacement(ui.page)
                 if(next!=null){
                     next.lastTarget=next.fraction();next.press.resume(state,next.lastTarget)
                 }
             }
-            return handled
         }finally{releasing=false;carry=null}
     }
     private fun findReplacement(view:View):StyledSeek?{

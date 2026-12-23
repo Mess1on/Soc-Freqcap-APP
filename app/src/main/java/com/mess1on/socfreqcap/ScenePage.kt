@@ -47,8 +47,8 @@ internal fun MainActivity.sceneEditor(smart: Boolean) {
                 val summary = sceneSummary(scene)
                 val active = if (smart) status["scene_stage"] == scene.id.lowercase() else status["scene_category"] == scene.id.lowercase()
                 row(this, scene.title, if (active) "正在生效 · $summary" else summary,
-                    if (active) "当前" else "编辑", enabled = selected == null) {
-                    go("cfg_state", "场景 · ${scene.title}", scene.id)
+                    if (active) "当前" else "编辑", link = true) {
+                    go(if (smart) "cfg_state" else "cfg_fixed_scene", "场景 · ${scene.title}", scene.id)
                 }
             }
         }
