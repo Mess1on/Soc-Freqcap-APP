@@ -37,7 +37,6 @@ internal fun TelemetryItem(item: Telemetry, modifier: Modifier = Modifier) {
             item {
                 BasicComponent(
                     title = title,
-                    onClick = item.monitor,
                     endActions = {
                         Text(count, style = COUITheme.textStyles.bodyS, color = COUITheme.colorScheme.labelSecondary)
                     },

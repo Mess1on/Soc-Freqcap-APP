@@ -79,6 +79,44 @@ internal object SocCloud {
 
     private fun suggestion(data: JSONObject, input: JSONObject): JSONObject {
         val result = data.getJSONObject("recommendation")
+        if (input.has("domain")) {
+            val key = input.getString("domain")
+            val domain = TuneDomain.entries.firstOrNull { it.key == key }
+                ?: throw IllegalArgumentException("unknown domain")
+            require(!input.has("strategy") && !input.has("answers") && result.getString("domain") == key &&
+                result.getString("scope") == "domain" && !result.has("strategy") && !result.has("target"))
+            if (key == "limit" || key == "smart" || key == "app") {
+                val summary = result.getString("summary")
+                require(summary.isNotBlank() && summary.length <= 640)
+                val config = input.getJSONObject("context").getJSONObject("config")
+                val allowed = domainRanges(domain)
+                val changeSet = result.getJSONObject("changes")
+                require(changeSet.length() in 1..config.length())
+                val clean = JSONObject().put("summary", summary).put("domain", key)
+                val counters = JSONObject()
+                for (k in changeSet.keys()) {
+                    val range = allowed[k] ?: error("key")
+                    require(config.has(k))
+                    val old = integer(config, k, range)
+                    val next = integer(changeSet, k, range)
+                    require(next != old && domainValueOk(k, next))
+                    if (k == "FSM_BATTERY_BIAS") require(kotlin.math.abs(next - old) <= 500)
+                    counters.put(k, next)
+                }
+                if (domain == TuneDomain.SMART) {
+                    val tin = if (counters.has("FSM_TEMP_IN")) counters.getInt("FSM_TEMP_IN") else config.optInt("FSM_TEMP_IN", -1)
+                    val tout = if (counters.has("FSM_TEMP_OUT")) counters.getInt("FSM_TEMP_OUT") else config.optInt("FSM_TEMP_OUT", -1)
+                    if (tin >= 0 && tout >= 0) require(tout < tin)
+                }
+                if (domain == TuneDomain.LIMIT) {
+                    val bm = if (counters.has("BIG_MIN")) counters.getInt("BIG_MIN") else config.optInt("BIG_MIN", 0)
+                    val bo = if (counters.has("BIG_OFFLINE")) counters.getInt("BIG_OFFLINE") else config.optInt("BIG_OFFLINE", 0)
+                    require(!(bm == 1 && bo == 1))
+                }
+                require(counters.length() >= 1)
+                return clean.put("changes", counters)
+            }
+        }
         if (input.has("strategy")) {
             val request = input.getJSONObject("strategy")
             require(request.get("version") == KinApi.VERSION && !input.has("answers"))
@@ -135,6 +173,7 @@ internal object SocCloud {
         require(!obj.has("installation") && !obj.has("installationId"))
         val kin=obj.has("strategy")
         if(kin)require(!obj.has("answers") && !obj.has("context") && obj.getJSONObject("telemetry").has("current"))
+        if(obj.has("domain"))require(!kin && obj.has("context") && !obj.has("answers"))
         return obj.put(if(kin) "installationId" else "installation",id).toString()
     }
 

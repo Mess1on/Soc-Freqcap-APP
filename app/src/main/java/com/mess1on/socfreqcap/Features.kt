@@ -18,10 +18,11 @@ private fun MainActivity.groups() = featureGroups(
 
 private fun MainActivity.openFeature(item: Feature) = go(item.route, getString(item.title))
 
-/** Keep the primary action above the connection notice even in read-only preview. */
+/** 调度模式置顶，其次 AI 调节与全局配置；连接提示保持在主操作之后。 */
 internal fun MainActivity.drawFeatures() {
     val groups = groups()
-    val ai = groups.first().items.first()
+    val ai = groups.first().items.first { it.route == "ai" }
+    policyModeSwitch()
     card {
         row(this, getString(ai.title), icon = ai.icon, link = true) { openFeature(ai) }
     }
@@ -32,9 +33,9 @@ internal fun MainActivity.drawFeatures() {
     }
     for ((index, group) in groups.withIndex()) {
         val title = getString(group.name)
-        if (index == 0) {
-            policyModeSwitch()
-        } else if (coui) section(title) else tabSection(title, 16, 8)
+        if (index > 0) {
+            if (coui) section(title) else tabSection(title, 16, 8)
+        }
         card {
             group.items.forEach { item ->
                 if (item === ai || item.route == "policy") return@forEach

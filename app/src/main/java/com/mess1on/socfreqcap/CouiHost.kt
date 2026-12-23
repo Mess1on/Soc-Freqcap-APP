@@ -125,7 +125,6 @@ internal class CouiHost(private val ui: MainActivity) {
             focusY = ((paper?.style?.focusY ?: 50) - 50) / 50f,
             cardOpacity = (paper?.style?.cards ?: 100) / 100f,
             onTab = { if (epoch == from) tab(it) }, onBack = { if (epoch == from) back() },
-            onControlSearch = if (route == "home") ({ if (epoch == from) searchFeatures() }) else null,
             onRefresh = if (route.isControlPage() || route in setOf("home", "monitor", "energy", "logs", "readback")) ::refreshPage else null,
             search = when {
                 route == "apps" || route == "white" -> { q ->
@@ -170,8 +169,7 @@ private fun MainActivity.couiHome() {
     val ceiling = readings.traceCeilingGHz()
     emitCoui(Telemetry(
         badge, status.unitValue("batt", "%"), status.unitValue("temp", "°C"), headline,
-        if (ceiling > 0f) points.size else 0, preview,
-        { go("monitor", "实时监控") }, available,
+        if (ceiling > 0f) points.size else 0, preview, available,
         trace = { modifier, description ->
             AndroidView(factory = { Trace(this@couiHome) }, modifier = modifier) { chart ->
                 chart.update(points, ceiling)

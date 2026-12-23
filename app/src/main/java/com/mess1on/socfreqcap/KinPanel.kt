@@ -129,12 +129,4 @@ internal fun MainActivity.kinCurrent(s:StudioState) {
         return
     }
     if(maxOf(saved?.get(BIAS_KEY) ?: 0, loaded?.get(BIAS_KEY) ?: 0)>500) note("省电偏移较高，可能影响亮屏响应。")
-    section("调节范围", "每次一个目标")
-    kinPair(TuneScope.values().map { it.text }, if (s.extra) -1 else s.scope.ordinal, unlocked) {
-        val pick=TuneScope.values()[it]
-        if (s.scope!=pick || s.extra) {
-            invalidateProfile(); s.selectScope(pick); render(false); readScope(s)
-        }
-    }
-    if (s.hasRequest || profileInFlight()) note("请先核对或放弃待发请求，再切换目标。")
 }

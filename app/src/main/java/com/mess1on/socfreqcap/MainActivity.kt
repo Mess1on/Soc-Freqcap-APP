@@ -109,6 +109,8 @@ internal class MainActivity:ComponentActivity(){
             "logs" -> R.string.ia_logs
             "ai" -> if (page.param.isEmpty()) R.string.ia_ai else R.string.ia_single
             "ai_kin" -> R.string.ia_kin
+            "ai_domain_review" -> R.string.ia_review
+            "ai_domain_preview" -> R.string.ia_preview
             "ai_profiles" -> R.string.ia_profiles
             "theme" -> R.string.ia_appearance
             "wallpaper" -> R.string.ia_paper
@@ -422,7 +424,7 @@ internal class MainActivity:ComponentActivity(){
             t.setPadding(dp(12),dp(5),dp(12),dp(6))
             (t.layoutParams as LinearLayout.LayoutParams).marginEnd=dp(5)
         }
-        if(route=="home" || route=="features")bar.addView(iconButton("search",getString(R.string.ia_search)){searchFeatures()},lp(dp(48),dp(48)))
+        if(route=="features")bar.addView(iconButton("search",getString(R.string.ia_search)){searchFeatures()},lp(dp(48),dp(48)))
         when(route){
             "fas" -> if (!policyData.games.isNullOrEmpty()) bar.addView(iconButton("search", "搜索游戏") { searchGames() },lp(dp(48),dp(48)))
             "apps","white"->bar.addView(iconButton("search","搜索应用"){searchBook()},lp(dp(48),dp(48)))
@@ -439,7 +441,8 @@ internal class MainActivity:ComponentActivity(){
                 "ai_pick" -> R.string.ia_pick
                 "ai_prompts" -> R.string.ia_goal
                 "ai_survey" -> R.string.ia_survey
-                "ai_review", "ai_kin_review" -> R.string.ia_review
+                "ai_review", "ai_kin_review", "ai_domain_review" -> R.string.ia_review
+                "ai_domain_preview" -> R.string.ia_preview
                 "quota" -> R.string.ia_quota
                 else -> R.string.ia_preview
             }
@@ -497,7 +500,7 @@ internal class MainActivity:ComponentActivity(){
             val why = r.why().take(140)
             error(when {
                 r.timeout -> "操作超时，结果未确认，请重新读取"
-                words.first() in setOf(KinApi.CONTEXT, KinApi.PREPARE, KinApi.APPLY, "ai_mode", "ai_cap_apply", "ai_apply", "ai_app_apply") -> kinError(why)
+                words.first() in setOf(KinApi.CONTEXT, KinApi.PREPARE, KinApi.APPLY, "ai_mode", "ai_cap_apply", "ai_apply", "ai_app_apply", "ai_domain_get", "ai_domain_apply") -> kinError(why)
                 else -> why
             })
         }
@@ -782,6 +785,6 @@ internal class MainActivity:ComponentActivity(){
         "games_list","games_suggest","modes_list","cat_get","app_scene_set","apps_list","builtin_white","labels","modes_set","modes_del",
         "ds_get","ds_state","ds_set","ds_white_add","ds_white_del","ds_seed_builtin","fas_game","fas_games","cat_set","cat_set_many",
         "preset_get","preset_apply","ktune_info","log_export","logs","ovr_show","ovr_clear","reset_all","pause","resume","restart","safemode_off",
-        "ai_context","ai_mode","ai_snapshot","ai_apply","ai_cap_apply","ai_app_apply",
+        "ai_context","ai_mode","ai_snapshot","ai_apply","ai_cap_apply","ai_app_apply","ai_domain_get","ai_domain_apply",
         KinApi.CONTEXT,KinApi.PREPARE,KinApi.APPLY)
 }

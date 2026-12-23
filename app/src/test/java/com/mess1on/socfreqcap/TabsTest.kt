@@ -136,8 +136,9 @@ class TabsTest {
         for(mode in listOf(null,"smart","cap")) for(cap in listOf(true,false)) for(restricted in listOf(true,false)){
             val groups=featureGroups(mode,cap,restricted,false,false)
             assertEquals(listOf(R.string.ia_common,R.string.ia_fixed,R.string.ia_smart,R.string.ia_other),groups.map{it.name})
-            assertEquals(listOf("ai","policy","global"),groups.first().items.map{it.route})
-            assertEquals("spark", groups.first().items.first().icon)
+            assertEquals(listOf("policy","ai","global"),groups.first().items.map{it.route})
+            assertEquals("gauge", groups.first().items.first().icon)
+            assertEquals("spark", groups.first().items[1].icon)
             val links=groups.flatMap{it.items}.map{it.route}
             assertEquals(core, links.toSet())
             assertEquals(links.size,links.distinct().size)

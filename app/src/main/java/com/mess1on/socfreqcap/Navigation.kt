@@ -2,8 +2,9 @@
 package com.mess1on.socfreqcap
 
 /** A pane is a selection inside its owner, not another entry in either renderer. */
-private val steps = setOf("ai_pick", "ai_prompts", "ai_survey", "ai_review", "ai_preview", "ai_kin_review", "ai_kin_preview")
+private val steps = setOf("ai_pick", "ai_prompts", "ai_survey", "ai_review", "ai_preview", "ai_kin_review", "ai_kin_preview", "ai_domain_review", "ai_domain_preview")
 internal fun restoredRoute(name: String) = when (name) {
+    "ai_domain_review", "ai_domain_preview" -> "ai"
     in steps -> if (name.startsWith("ai_kin_")) "ai_kin" else "ai"
     "settings" -> "about"
     "policy" -> "features"

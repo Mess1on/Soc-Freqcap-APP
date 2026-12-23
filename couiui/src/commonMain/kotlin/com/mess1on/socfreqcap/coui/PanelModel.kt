@@ -31,7 +31,7 @@ class Readout(val label: String, val amount: String, val fraction: Float, val al
 class HeroText(val status: String, val badge: String, val label: String, val detail: String, val hint: String)
 class Telemetry(
     val badge: String, val battery: String, val temperature: String, val status: String,
-    val sampleCount: Int, val preview: Boolean, val monitor: () -> Unit, val showHistory: Boolean,
+    val sampleCount: Int, val preview: Boolean, val showHistory: Boolean,
     val trace: @Composable (Modifier, String) -> Unit,
     val hero: @Composable (Modifier, HeroText) -> Unit,
 ) : Element

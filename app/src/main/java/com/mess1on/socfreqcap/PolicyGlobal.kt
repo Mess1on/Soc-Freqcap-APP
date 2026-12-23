@@ -27,13 +27,19 @@ internal fun MainActivity.limiterPage() {
 
 internal fun MainActivity.globalPage() {
     val f = PolicyForm(this, ready && !demo)
-    section("低电与夜间")
+    val smart = conf["STRATEGY"] == "smart"
+    if (smart) {
+        section("低电保护", "仅智能调度")
+        card {
+            f.flag(this, "AUTO_BATT", "低电自动省电", "按电量阈值收紧封顶", 1)
+            f.bar(this, "BATT_LOW", "低电阈值", 5..30, 20, "%", "电量低于此值开始省电")
+            f.bar(this, "BATT_CRIT", "极低电阈值", 1..20, 10, "%", "必须低于低电阈值")
+            f.bar(this, "BATT_CRIT_CUT", "极低电收紧", 0..30, 10, "%", "叠加收紧，受总闸限制")
+        }
+    } else note("低电自动省电与阈值仅在智能调度下可调。")
+    section("夜间巡检")
+    note("夜间安静默认开启，以下只调整巡检间隔与起止时段。")
     card {
-        f.flag(this, "AUTO_BATT", "低电自动省电", "按电量阈值收紧封顶", 1)
-        f.bar(this, "BATT_LOW", "低电阈值", 5..30, 20, "%", "电量低于此值开始省电")
-        f.bar(this, "BATT_CRIT", "极低电阈值", 1..20, 10, "%", "必须低于低电阈值")
-        f.bar(this, "BATT_CRIT_CUT", "极低电收紧", 0..30, 10, "%", "叠加收紧，受总闸限制")
-        f.flag(this, "QUIET_NIGHT", "夜间安静", "息屏时拉长巡检间隔，减少唤醒", 1)
         f.bar(this, "QUIET_NIGHT_S", "夜间巡检间隔", 60..1800, 300, " 秒")
         f.bar(this, "QUIET_NIGHT_START", "夜间开始", 0..23, 0, " 时")
         f.bar(this, "QUIET_NIGHT_END", "夜间结束", 0..23, 7, " 时")
@@ -45,6 +51,6 @@ internal fun MainActivity.globalPage() {
         f.flag(this, "BG_TRIM", "后台内存回收", "定期释放页缓存，不杀进程", 0)
         f.bar(this, "BG_TRIM_INTERVAL", "回收间隔", 30..600, 90, " 秒")
     }
-    f.finish(if(f.n("BATT_CRIT",10)>=f.n("BATT_LOW",20)) "极低电阈值必须小于低电阈值" else null)
+    f.finish(if(smart && f.n("BATT_CRIT",10)>=f.n("BATT_LOW",20)) "极低电阈值必须小于低电阈值" else null)
 }
 

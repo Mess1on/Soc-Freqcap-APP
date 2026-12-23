@@ -24,6 +24,7 @@ internal fun normalizedGoal(raw: String, title: Boolean = false): String? {
 
 internal fun StudioState.prompt():String {
     if(goal.isNotBlank())return goal
+    aiDomain?.let { return domainPrompt(it) }
     val target = when {
         pkg.isNotBlank() -> if (gpuOnly) "只调整这个应用的 GPU 额外上限。" else "只调整这个应用的额外上限。"
         extra -> if (gpuOnly) "只调整 GPU 上限。" else "只调整可用 CPU 簇与 GPU 的上限。"

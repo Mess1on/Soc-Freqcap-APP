@@ -112,12 +112,6 @@ internal fun MainActivity.overviewHero(): OverviewHero {
     val detail=label("",14,white,true).apply{setLineSpacing(dp(3).toFloat(),1f)}
     content.addView(detail,lp().apply{topMargin=dp(12)})
     frame.addView(content,FrameLayout.LayoutParams(-1,-2))
-    frame.isFocusable=true;frame.setOnClickListener{if(!connected&&!demo)requestConnection() else go("monitor","实时监控")}
-    if(demo){
-        jump.isFocusable=true;jump.contentDescription="只读预览，点此连接本机模块";jump.setOnClickListener{requestConnection()}
-        top.post { val rect=Rect();jump.getHitRect(rect);rect.inset(-dp(5),-dp(9));top.touchDelegate=TouchDelegate(rect,jump) }
-    }
-    frame.foreground=pressed(radius=30)
     return OverviewHero(frame,state,jump,track,peak,detail)
 }
 
@@ -166,9 +160,7 @@ internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) ->
             }
             bindings?.add(::update) ?: update(readings)
         }
-        row(this, frequencyTitle, getString(R.string.ia_freq_adjust), icon = if (status.systemCpu()) "gpu" else "cpu", link = true) {
-            go("cfg_freq", frequencyTitle)
-        }
+        if (readings.isEmpty() && !coui) bodyText(this, "正在等待本机上限读回", 13)
     }
 }
 
@@ -180,7 +172,6 @@ internal fun MainActivity.overviewStatus() {
     }
     card {
         row(this, getString(R.string.ia_mode), value = mode, icon = "layers")
-        row(this, getString(R.string.ia_stats), icon = if (coui) "energy" else "leaf", link = true) { go("energy", "统计") }
     }
 }
 
@@ -202,7 +193,6 @@ internal fun MainActivity.drawHome(){
         val strip=horizontal().apply{setPadding(dp(18),dp(12),dp(18),dp(7))}
         strip.addView(label("频率轨迹",16,ink,true),lp(0,-2,1f));strip.addView(sampleInfo)
         addView(strip,lp());addView(chart,lp(-1,dp(59)).apply{marginStart=dp(13);marginEnd=dp(13);bottomMargin=dp(10)})
-        isFocusable=true;setOnClickListener{go("monitor","实时监控")};foreground=pressed()
     }
     overviewLimits(notes)
     overviewStatus()

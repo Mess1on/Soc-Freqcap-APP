@@ -62,8 +62,8 @@ internal fun featureGroups(
     }
     return listOf(
         FeatureGroup(R.string.ia_common, listOf(
-            Feature("ai", R.string.ia_ai, R.string.ia_ai_hint, "spark"),
             Feature("policy", R.string.ia_mode, modeLabel, "gauge"),
+            Feature("ai", R.string.ia_ai, R.string.ia_ai_hint, "spark"),
             Feature("global", R.string.ia_global, R.string.ia_battery, "bolt"),
         )),
         FeatureGroup(R.string.ia_fixed, listOf(

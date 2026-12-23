@@ -186,6 +186,33 @@ internal fun studioFacts(mode: String, cfg: Fields, f: Fields): StudioFacts {
     return StudioFacts(JSONObject().put("device", d).put("config", actual), fixed, tiers, gpu)
 }
 
+/** Hardware facts for v4 domain tuning; independent of the active strategy. */
+internal fun domainDevice(f: Fields): JSONObject {
+    check(f["context_version"] == "2") { "需要配套的 AI 模块" }
+    val d = JSONObject().putOpt("model", f["device_model"].model()).putOpt("soc", f["device_soc"].model())
+        .putOpt("androidSdk", f["android_sdk"].number(23..50)).putOpt("ramMiB", f["ram_mib"].number(128..131072))
+    val cpu = f.filterKeys { it.matches(Regex("cpu_[0-9]{1,3}")) }.values.take(8).mapNotNull { line ->
+        val a = line.split(',')
+        val cores = a.getOrNull(0).number(1..32) ?: return@mapNotNull null
+        val min = a.getOrNull(1).number(1..8000000) ?: return@mapNotNull null
+        val max = a.getOrNull(2).number(min..8000000) ?: return@mapNotNull null
+        JSONObject().put("cores", cores).put("minKHz", min).put("maxKHz", max)
+            .putOpt("capKHz", a.getOrNull(3).number(min..max)).putOpt("oppsKHz", a.getOrNull(4).opps(min..max))
+    }.sortedWith(compareBy({ it.getInt("maxKHz") }, { it.getInt("cores") }))
+    if (cpu.isNotEmpty()) d.put("cpu", JSONArray(cpu))
+    check(d.has("model") || d.has("soc") || cpu.isNotEmpty()) { "无法核实设备能力" }
+    val kind = f["gpu_kind"]
+    if (kind in listOf("kgsl", "mtk", "mali")) {
+        val top = f["gpu_max_mhz"].number(1..5000)
+        val range = 1..(top ?: 5000)
+        val tunable = top != null && f["gpu_tunable"] == "1"
+        d.put("gpu", JSONObject().put("kind", kind).putOpt("model", f["gpu_model"].model()).putOpt("maxMHz", top)
+            .putOpt("capMHz", f["gpu_cap_mhz"].number(range)).putOpt("oppsMHz", f["gpu_opps_mhz"].opps(range))
+            .put("tunable", tunable))
+    }
+    return d
+}
+
 internal fun studioContext(mode: String, pkg: String, cfg: Fields, f: Fields, gpuOnly: Boolean = false,
     live: Fields = emptyMap()): StudioBase {
     val (context, fixed, tiers, gpu) = studioFacts(mode, cfg, f)

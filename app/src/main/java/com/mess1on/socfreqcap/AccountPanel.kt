@@ -10,7 +10,6 @@ internal fun MainActivity.studioPicker(s:StudioState){
     val q=s.filter.trim()
     val matching=installed.filter{(pkg,label)->studioTarget(pkg)&&(pkg.contains(q,true)||label.contains(q,true))}
     card {
-        row(this,"整台设备","根据当前调度模式调整",icon="cpu",enabled=studioReady){select("")}
         row(this,if(installed.isEmpty())"读取应用列表" else "刷新应用列表","仅在本机选择，不上传完整列表",icon="app",enabled=studioReady){loadApps()}
         if(!coui && installed.isNotEmpty())row(this,"搜索应用",q.ifBlank{"按名称或包名筛选"},icon="search"){input("搜索应用","留空清除",q){s.filter=it.take(128);s.shown=24;render(false)}}
     }

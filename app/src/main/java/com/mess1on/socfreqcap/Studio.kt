@@ -23,6 +23,16 @@ internal class StudioState(val root: String?, val linked: Boolean, val strategy:
     var preset = 0
     var goal = ""
     var readAt = 0L
+    var domain = TuneDomain.LIMIT
+    var aiDomain: TuneDomain? = null
+    var domainStamp = ""
+    var domainRaw: Map<String, Int> = emptyMap()
+    var domainAt = 0L
+    var domainEntry: Screen? = null
+    var domainRequest: String? = null
+    var domainPending = false
+    var domainAdvice: DomainAdvice? = null
+    var domainMessage = ""
     val answers = IntArray(5)
     fun discard() {
         request = null; pending = false; draft = null; cloudDraft = null; message = ""
@@ -84,8 +94,20 @@ internal fun MainActivity.refreshStudio(s: StudioState) {
 
 internal fun MainActivity.drawStudio() {
     val s=studio
+    if (route=="ai" && s.aiEntry !== history.last()) {
+        // Fresh entry from the AI hub: discard any previous single-app target.
+        s.aiEntry = history.last()
+        s.extra = false; s.pkg = ""
+        if (studioTarget(args)) s.target(args)
+    }
+    if (route=="ai" && !s.extra && s.pkg.isEmpty() && !studioTarget(args)) {
+        s.aiDomain = s.domain
+        drawAiDomain(s)
+        return
+    }
     when (route) {
         "ai", "ai_kin" -> {
+            s.aiDomain = null
             if (s.aiEntry !== history.last()) {
                 s.aiEntry=history.last()
                 invalidateProfile()
@@ -99,7 +121,7 @@ internal fun MainActivity.drawStudio() {
                 main.post { if (started && studio===s && history.lastOrNull()===entry && route == entry?.name && studioReady) refreshStudio(s) }
             }
             if (profileInFlight()) return legacyRecovery(s)
-            kinCurrent(s)
+            if (route=="ai_kin") kinCurrent(s)
             if (s.extra || s.scope == TuneScope.LEARN) studioHome(s) else kinHome(s.kin)
             if(!s.hasRequest) card {
                 row(this, "调节单个应用", "只读取你选择的应用，不发送应用列表", icon="app", enabled=studioReady, link=true) {
@@ -117,6 +139,8 @@ internal fun MainActivity.drawStudio() {
         "ai_survey" -> studioSurvey(s)
         "ai_review" -> studioReview(s)
         "ai_preview" -> studioPreview(s)
+        "ai_domain_review" -> domainReview(s)
+        "ai_domain_preview" -> domainPreview(s)
         else -> note("此页面不可用，请返回重新选择。")
     }
 }
