@@ -191,50 +191,75 @@ internal fun MainActivity.kernelPage() {
     }
 }
 
-private val threadDefaults = threadPlans.first()
+internal val Fields.threadBinding get() = this["ta_bind_api"] == "1"
+internal val Fields.threadDefaults get() = if (threadBinding) mapOf("THREAD_SCAN_SEC" to 8, "THREAD_DELAY_SEC" to 0) else threadPlans.first()
 
-private val MainActivity.threadSupported get() = !capOnly || status.offersControl("r4_threads")
-private val MainActivity.threadAdvanced get() = threadSupported && status["ta_tune_api"] == "1" && threadDefaults.keys.all { it in conf }
+internal val MainActivity.threadSupported get() = !capOnly || status.offersControl("r4_threads")
+internal val MainActivity.threadAdvanced get() = threadSupported && status["ta_tune_api"] == "1" && status.threadDefaults.keys.all { it in conf }
 
 internal fun MainActivity.threadPage() {
-    if (threadSupported) modeHint()
-    val game = status["ta_scene"] == "game" || status["state"] == "game"
-    val scene = if (game) "游戏场景" else "日常场景"
-    val advanced = getString(R.string.ia_advanced)
-    val summary = when {
-        !threadSupported -> "当前守护未开放线程规则。"
-        capOnly -> listOfNotNull(status["ta_state"], status["ta_why"]).filterNot { it.isBlank() || it == "-" }
-            .joinToString(" · ").ifBlank { "等待守护上报线程状态。" }
-        game -> "名单游戏不应用 Soc 线程规则，线程由原厂调度。"
-        status.inFas() -> "FAS 仅用于名单游戏；日常应用不受 FAS 影响。"
-        !pCap -> "智能调度下暂停应用线程规则。"
-        !status["ta_state"].isNullOrBlank() -> listOfNotNull(status["ta_state"], status["ta_why"]?.takeUnless { it.isBlank() || it == "-" }).joinToString(" · ")
-        else -> "请从应用页面进入，编辑该应用的线程规则。"
-    }
+    val data = policyData
+    val from = epoch
+    val switches = listOf("THREAD_ALLOC", "THREAD_ALLOC_GAME").filter { it in conf }
+    if (switches.isEmpty()) return note(getString(R.string.tr_unavailable))
     card {
-        policyReading(this, getString(R.string.ia_threads), scene, icon = if (coui) "threads" else "cpu")
-        body(this, summary)
+        for (key in switches) {
+            val game = key == "THREAD_ALLOC_GAME"
+            val checked = conf[key] == "1"
+            val enabled = pWritable && fixedToolsEditable && threadSupported &&
+                status.threadSwitchChange(conf, key, !checked) != null
+            toggle(this, getString(if (game) R.string.tr_game else R.string.tr_daily),
+                getString(when {
+                    status.threadBinding -> if (game) R.string.bind_game else R.string.bind_daily
+                    game -> R.string.tm_game_hint
+                    else -> R.string.tm_daily_hint
+                }), checked,
+                enabled, icon = if (game) "game" else "app") { on ->
+                if (from != epoch || route != "threads" || !pWritable || data !== policyData) return@toggle
+                val patch = status.threadSwitchChange(conf, key, on) ?: return@toggle render()
+                val oldGrant = status.ruleGrant(conf, draft = true)
+                save(patch) {
+                    // 仅同步本次确认的开关；外部改动或重启仍需重新载入，不能给旧草稿续权。
+                    val book = data.ruleBook
+                    val fresh = status.ruleGrant(conf, draft = true)
+                    if (book != null && book.grant == oldGrant && oldGrant != null && fresh != null &&
+                        fresh == (if (game) oldGrant.copy(game = patch.getValue(key)) else oldGrant.copy(daily = patch.getValue(key)))) {
+                        data.ruleBook = book.copy(grant = fresh)
+                    }
+                }
+            }
+        }
     }
-    val tag = when {
-        !threadAdvanced || !fixedToolsEditable -> "只读"
-        policyData.hint("thread-tuning").isNotEmpty() -> "待保存"
-        threadDefaults.all { (k, v) -> conf[k] == v.toString() } -> "推荐"
-        else -> "自定义"
-    }
-    threadRulesEntry()
-    card { row(this, advanced, getString(R.string.tr_advanced), value = tag, link = true) { go("cfg_threads", advanced) } }
-    section(getString(R.string.tr_principles))
-    card {
-        row(this, getString(R.string.tr_auto), getString(R.string.tr_auto_hint))
-        row(this, getString(R.string.tr_safe), getString(R.string.tr_safe_hint))
-    }
+    if (!threadSupported) note(getString(R.string.tr_unavailable))
+    else if (status.controlHandoff()) note(getString(R.string.ctrl_retry))
+    else if (!status.threadBinding || !fixedToolsEditable || !ready || demo) modeHint()
+    note(getString(if (status.threadBinding) R.string.bind_hint else R.string.tr_auto_hint))
 }
 
-internal fun MainActivity.threadTuning() {
+internal fun MainActivity.threadTuning(f: PolicyForm) {
     val supported = threadAdvanced
-    val f = PolicyForm(this, fixedToolsEditable && supported, "thread-tuning")
-    section("线程高级调节", if (supported && fixedToolsEditable) "" else "只读")
-    if (!supported) note("守护未提供线程高级调节接口。下方显示保存值，缺失项显示推荐值。") else modeHint()
+    val threadDefaults = status.threadDefaults
+    if (status.threadBinding) {
+        if (!supported) return
+        section(getString(R.string.bind_timing), if (fixedToolsEditable) "" else getString(R.string.ia_read_only))
+        val seconds = " " + getString(R.string.bind_seconds)
+        card {
+            f.bar(this, "THREAD_SCAN_SEC", getString(R.string.bind_scan), 2..30, 8, seconds)
+            f.bar(this, "THREAD_DELAY_SEC", getString(R.string.bind_delay), 0..10, 0, seconds)
+        }
+        f.finish(confirm = getString(R.string.bind_confirm), batch = f.patch.filterKeys { it in threadDefaults })
+        return
+    }
+    val builtin = threadDefaults.all { (k, v) -> conf[k]?.toIntOrNull() == v }
+    section(getString(R.string.tr_advanced), when {
+        !supported || !fixedToolsEditable -> getString(R.string.ia_read_only)
+        builtin -> getString(R.string.tr_builtin_active)
+        else -> getString(R.string.ia_custom)
+    })
+    if (!supported) note("守护未提供线程高级调节接口。下方显示保存值，缺失项显示推荐值。")
+    card {
+        row(this, getString(R.string.tr_builtin_plan), getString(R.string.tr_builtin_desc), icon = "layers")
+    }
     card {
         f.bar(this, "THREAD_SCAN_SEC", "新线程扫描间隔", 2..30, 8, " 秒", "缩短发现更快，也增加扫描开销")
         f.bar(this, "THREAD_DELAY_SEC", "前台分配延迟", 0..10, 0, " 秒", "只影响首次分配，不延迟撤回")
@@ -242,26 +267,12 @@ internal fun MainActivity.threadTuning() {
     card {
         f.pick(this, "THREAD_MAINT", "日常维护线程", listOf("自动", "非峰值区", "系统"))
         f.pick(this, "THREAD_IO", "日常读写线程", listOf("自动", "低算力区", "系统"))
-        f.pick(this, "THREAD_RENDER", "图形提交线程", listOf("自动", "峰值区", "系统"))
-        f.pick(this, "THREAD_WORK", "轻量作业线程", listOf("自动", "中间区", "系统"))
+        f.pick(this, "THREAD_RENDER", "游戏图形提交", listOf("自动", "优先峰值区", "系统"))
+        f.pick(this, "THREAD_WORK", "游戏轻量作业", listOf("自动", "优先中间区", "系统"))
     }
-    note("线程高级参数只作为应用规则的默认角色提示；名单游戏不应用 Soc 线程规则。系统表示不干预此类线程。")
-    if (supported) {
-        val names = resources.getStringArray(R.array.tr_plans)
-        val picked = threadPlans.indexOfFirst { plan -> plan.all { (k, v) -> f.n(k, -1) == v } }
-        card {
-            row(this, getString(R.string.tr_plan), names.getOrNull(picked) ?: getString(R.string.ia_custom),
-                icon = "layers", enabled = f.canEdit) {
-                choose(getString(R.string.tr_plan), names.toList(), picked) { index ->
-                    if (f.canEdit && threadAdvanced && fixedToolsEditable && index in threadPlans.indices) {
-                        threadPlans[index].forEach { (key, value) -> f.put(key, value.toString()) }
-                        render()
-                    }
-                }
-            }
-        }
-        note(getString(R.string.tr_plan_hint))
-    }
-    f.finish(confirm = "高级调节只改变应用线程规则的默认角色和扫描节奏，不开启游戏线程接管。",
+    note(getString(R.string.tr_fallback))
+    note(getString(R.string.tr_safe_hint))
+    note(getString(R.string.tr_plan_hint))
+    f.finish(confirm = "高级调节只改变线程角色和扫描节奏，不开启日常或游戏分配。",
         batch = threadDefaults.mapValues { (key, value) -> f.value(key, value.toString()) })
 }
