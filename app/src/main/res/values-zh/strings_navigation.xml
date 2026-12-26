@@ -149,6 +149,7 @@
     <string name="group_offline">请先在「限频策略 → 频点」关闭超大核离线，再启用自适配 cpuset。</string>
     <string name="core_title">核心控制</string>
     <string name="core_boost_off">禁止 GPU Boost</string>
+    <string name="core_boost_scene_hint">按当前场景抑制低负载抬频；名单游戏、满血、相机、熄屏及交权时让位。</string>
     <string name="core_offline">超大核离线</string>
     <string name="core_min">超大核最低频</string>
     <string name="core_cpuset">自适配 cpuset</string>

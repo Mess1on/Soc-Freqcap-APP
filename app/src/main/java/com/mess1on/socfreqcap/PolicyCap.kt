@@ -93,7 +93,7 @@ internal fun MainActivity.coreControls(f: PolicyForm) {
                 f.stage(key, if (on) 1 else 0, 0)
             }
         }
-        control("GPU_BOOST_OFF", "按当前场景抑制低负载抬频；游戏、满血和熄屏时交还系统。", boost)
+        control("GPU_BOOST_OFF", getString(R.string.core_boost_scene_hint), boost)
         control("BIG_OFFLINE", "日常关闭超大核，游戏或满血时恢复在线。", offline, "BIG_MIN".takeIf { minimum })
         control("BIG_MIN", "保持核心在线，将超大核上限限制到最低可用频点。", minimum, "BIG_OFFLINE".takeIf { offline })
         if (capOnly && !boost && !offline && !minimum) body(this, "当前守护不接管 Boost、核心在线状态或最低频率。旧配置不会生效。")
