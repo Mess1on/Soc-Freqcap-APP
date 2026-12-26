@@ -130,7 +130,7 @@ internal class CouiHost(private val ui: MainActivity) {
                 route == "apps" || route == "white" -> { q ->
                     if (epoch == from) couiBookSearch(q) else emptyList()
                 }
-                route == "ai_pick" || route == "rule_apps" || (route == "fas" && (policyData.games?.size ?: 0) > 8) -> { q ->
+                route == "ai_pick" || route == "apps" || (route == "fas" && (policyData.games?.size ?: 0) > 8) -> { q ->
                     content.filterIsInstance<Group>().flatMap { it.rows }.filterIsInstance<Entry>().filter {
                         it.pkg != null && (it.title.contains(q, true) || it.pkg.orEmpty().contains(q, true))
                     }

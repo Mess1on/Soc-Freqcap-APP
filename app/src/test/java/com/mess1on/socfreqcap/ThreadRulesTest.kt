@@ -5,7 +5,7 @@ import org.junit.Test
 
 class ThreadRulesTest {
     private val stamp="1".repeat(64)
-    private val raw="api=1\nstamp=$stamp\npresent=0-7\nonline=0-7\nlow=0-5\npeak=6-7\nmiddle=-"
+    private val raw="api=1\nstamp=$stamp\npresent=0-7\nonline=0-7\nlow=0-5\nnonpeak=0-5\nmiddle=-\nhigh=6-7\npeak=6-7"
     private val snap=parseThreadRules(raw)!!
     private val cfg="STRATEGY=cap\nTHREAD_ALLOC=0\nTHREAD_ALLOC_GAME=0"
     private val status="pid=100\nalive=1\ndisabled=0\nstrat=0\ncap_only=1\ncpu_downonly=1\ncpu_control=downonly\nr4_threads=1\nta_rules_api=1"
@@ -23,7 +23,7 @@ class ThreadRulesTest {
         assertTrue(book.copy(index=0,item=row).stage(true)!!.rows.isEmpty())
         assertFalse(validComm("你好世界多字"));assertFalse(validComm("\n"))
         assertTrue(snap.accepts(threadTemplates.map { it.copy(pkg="dev.test") }))
-        assertEquals(4,threadPlans.size)
+        assertEquals(1,threadPlans.size)
         assertFalse(snap.accepts(listOf(row.copy(target="12"))))
     }
     @Test fun manualSaveOnlyWhenGrantedAndFresh() {
@@ -39,8 +39,12 @@ class ThreadRulesTest {
         assertNotNull(b.commit(::api));assertNull(b.commit(::api));assertEquals(1,writes)
         assertNull((fields(status)-"ta_rules_api").ruleGrant(fields(cfg)))
     }
-    @Test fun rulesReturnWithinThreadPage(){
-        val nav=Navigation();nav.open("threads");nav.open("thread_rules");nav.open("rule_edit");nav.open("rule_apps")
-        for (r in listOf("rule_edit","thread_rules","threads")){assertTrue(nav.back());assertEquals(r,nav.route)}
+    @Test fun oldRuleRoutesCollapseToSingleThreadPage(){
+        val nav=Navigation();nav.open("features");nav.open("threads")
+        assertEquals("threads",nav.route)
+        for (old in listOf("thread_rules","rule_edit","rule_apps")) {
+            assertEquals("thread_apps",restoredRoute(old))
+            nav.open(old);assertEquals("thread_apps",nav.route)
+        }
     }
 }

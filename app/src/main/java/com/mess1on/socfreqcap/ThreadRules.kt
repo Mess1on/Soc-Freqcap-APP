@@ -2,6 +2,7 @@
 package com.mess1on.socfreqcap
 
 internal const val RULE_LIMIT = 128
+internal const val NEW_THREAD_RULE = -2 // -1 表示未打开编辑器
 internal val ruleZones = listOf("low", "nonpeak", "middle", "high", "peak")
 internal val ruleTargets = ruleZones + "system"
 private const val HEX = "0123456789abcdef"
@@ -81,8 +82,15 @@ private fun decodeRule(line: String, present: Set<Int>): ThreadRule? {
 internal data class RuleSnapshot(
     val stamp: String, val present: Set<Int>, val online: Set<Int>, val zones: Fields, val rules: List<ThreadRule>,
 ) {
+    fun available(target: String) = when (target) {
+        "system" -> true
+        in ruleZones -> zones[target]?.let { it != "-" } == true
+        else -> ruleCpus(target)?.let { present.containsAll(it) } == true
+    }
     fun accepts(next: List<ThreadRule>): Boolean = next.size <= RULE_LIMIT &&
-        next.distinctBy { it.key }.size == next.size && next.all { decodeRule(it.wire(), present) == it }
+        next.distinctBy { it.key }.size == next.size && next.all {
+            decodeRule(it.wire(), present) == it && (available(it.target) || it in rules)
+        }
 }
 
 // A malformed row invalidates the whole snapshot: a partial list must never replace the file.
@@ -106,10 +114,11 @@ internal fun parseThreadRules(raw: String): RuleSnapshot? {
     val present = ruleCpus(meta["present"].orEmpty()) ?: return null
     val online = ruleCpus(meta["online"].orEmpty()) ?: return null
     if (!present.containsAll(online)) return null
+    if (!meta.keys.containsAll(ruleZones)) return null
     val zones = meta.filterKeys { it in ruleZones }.mapValues { (_, text) ->
         if (text == "-") text else {
             val ids = ruleCpus(text) ?: return null
-            if (!present.containsAll(ids)) return null
+            if (!online.containsAll(ids)) return null
             ids.cpuText()
         }
     }
@@ -121,10 +130,11 @@ internal fun parseThreadRules(raw: String): RuleSnapshot? {
 // Bind a draft to the daemon and the saved switches, not to a transient foreground scene.
 internal data class RuleGrant(val pid: String, val mode: CpuMode, val daily: String, val game: String)
 
-internal fun Fields.ruleGrant(config: Fields): RuleGrant? {
-    if (get("ta_rules_api") != "1" || !running() || get("disabled") != "0" || controlHandoff() ||
+internal fun Fields.ruleGrant(config: Fields, draft: Boolean = false): RuleGrant? {
+    if (get("ta_rules_api") != "1" || !running() || get("disabled") != "0" || (!draft && controlHandoff()) ||
         number("pid") <= 1 || get("strat") != "0" || config["STRATEGY"] != "cap") return null
-    if ((restrictedCpu() || get("cap_only") == "1") && !r4("r4_threads")) return null
+    val supported = if (draft) offersControl("r4_threads") else r4("r4_threads")
+    if ((restrictedCpu() || get("cap_only") == "1") && !supported) return null
     val daily = config["THREAD_ALLOC"] ?: return null
     val game = config["THREAD_ALLOC_GAME"] ?: return null
     if (daily !in listOf("0", "1") || game !in listOf("0", "1")) return null
@@ -132,16 +142,16 @@ internal fun Fields.ruleGrant(config: Fields): RuleGrant? {
 }
 
 internal data class RuleBook(
-    val base: RuleSnapshot, val grant: RuleGrant, val rows: List<ThreadRule> = base.rules,
+    val base: RuleSnapshot, val grant: RuleGrant?, val rows: List<ThreadRule> = base.rules,
     val item: ThreadRule = ThreadRule(), val index: Int = -1,
 ) {
     val dirty get() = rows != base.rules
-    val editing get() = item != (rows.getOrNull(index) ?: ThreadRule())
+    val editing get() = index != -1 || item != ThreadRule()
     fun duplicate() = rows.indices.any { it != index && rows[it].key == item.key }
     fun stage(remove: Boolean = false): RuleBook? {
         val next = rows.toMutableList()
         when {
-            index == -1 && !remove -> next.add(item)
+            (index == -1 || index == NEW_THREAD_RULE) && !remove -> next.add(item)
             index !in rows.indices -> return null
             remove -> next.removeAt(index)
             else -> next[index] = item
@@ -153,7 +163,7 @@ internal data class RuleBook(
 
 // Never retry a write. A concurrent edit between this check and set is covered by the original stamp.
 internal fun RuleBook.commit(api: (List<String>) -> String): RuleSnapshot? {
-    if (!dirty || !base.accepts(rows)) return null
+    if (grant == null || !dirty || !base.accepts(rows)) return null
     val config = fields(api(listOf("conf_sync")))
     if (fields(api(listOf("status"))).ruleGrant(config) != grant) return null
     if (parseThreadRules(api(listOf("thread_rules_get"))) != base) return null
@@ -176,9 +186,5 @@ internal val threadTemplates = listOf(
     ThreadRule(match = RuleMatch.EXACT, name = "RenderThread", target = "system"),
 )
 
-internal val threadPlans = listOf(
-    threadPlan(0, 0, 0, 0, 8, 0),
-    threadPlan(1, 1, 0, 0, 12, 2),
-    threadPlan(2, 2, 1, 1, 4, 1),
-    threadPlan(2, 2, 2, 2, 20, 0),
-)
+// 唯一内置方案：按实际核心簇和负载选核，用户只在需要时覆盖下方参数。
+internal val threadPlans = listOf(threadPlan(0, 0, 0, 0, 8, 0))

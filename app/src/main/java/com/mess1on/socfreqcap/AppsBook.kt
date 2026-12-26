@@ -146,26 +146,27 @@ private fun MainActivity.sceneText(entry: AppEntry?): String {
 }
 
 /** One set of labels and actions for the page, search results and liquid rows. */
-private class BookItem(
+internal class BookItem(
     val pkg: String,
     val title: String,
     val trailing: String = "",
     val enabled: Boolean = true,
     val selected: Boolean = false,
+    val status: String = "",
     val onClick: (() -> Unit)? = null
 ) {
     fun entry() = Entry(
-        title = title, summary = pkg,
+        title = title, summary = if (status.isEmpty()) pkg else "$status · $pkg",
         value = trailing, pkg = pkg, selected = selected, enabled = enabled,
         link = onClick != null && enabled, click = onClick
     )
 }
 
-private fun MainActivity.bookAppRow(box: LinearLayout, item: BookItem) {
+internal fun MainActivity.bookAppRow(box: LinearLayout, item: BookItem) {
     if (emitCoui(item.entry())) return
     val pkg = item.pkg
     val title = item.title
-    val sub = pkg
+    val sub = if (item.status.isEmpty()) pkg else "${item.status} · $pkg"
     val trailing = item.trailing
     val enabled = item.enabled
     val selected = item.selected
@@ -179,7 +180,7 @@ private fun MainActivity.bookAppRow(box: LinearLayout, item: BookItem) {
         if (onClick != null && enabled) {
             background = pressed(if (selected) alphaOf(accent, .08f) else 0)
             isFocusable = true
-            contentDescription = "$title，$pkg，$trailing"
+            contentDescription = "$title，$pkg，${item.status}，$trailing"
             setOnClickListener { onClick() }
         }
     }
