@@ -36,7 +36,6 @@ class Telemetry(
     val hero: @Composable (Modifier, HeroText) -> Unit,
 ) : Element
 class Document(val text: String) : Element
-class InlineContent(val draw: @Composable () -> Unit) : Element
 
 sealed class Panel(val title: String) {
     class Confirm(title: String, val detail: String, val positive: String, val yes: () -> Unit, val destructive: Boolean) : Panel(title)

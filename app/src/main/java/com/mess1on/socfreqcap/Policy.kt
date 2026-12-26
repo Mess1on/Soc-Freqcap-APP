@@ -26,7 +26,9 @@ internal fun MainActivity.drawPolicy() {
         "cfg_limits" -> limitsPage()
         "limiter" -> limiterPage()
         "tuning" -> kernelPage()
-        "threads" -> threadManager()
+        "threads" -> threadPage()
+        "thread_rules", "rule_edit", "rule_apps" -> threadRulesPage()
+        "cfg_threads" -> threadTuning()
         "fas" -> fasPage()
         "cfg_fas" -> fasTuning()
         "categories", "cfg_category" -> categoryPage()
@@ -42,7 +44,6 @@ internal class PolicyState(val root: String?, val connected: Boolean, val cpuMod
     var manualCaps = false
     var category: Fields? = null
     var categoryBasis = ""
-    val manager = ThreadManagerState()
     var ruleBook: RuleBook? = null
     var ruleQuery = ""
     var ruleShown = 32

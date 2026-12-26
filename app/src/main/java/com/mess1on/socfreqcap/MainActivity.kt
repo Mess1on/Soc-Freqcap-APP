@@ -103,6 +103,9 @@ internal class MainActivity:ComponentActivity(){
             "smart" -> R.string.ia_strategy
             "fas" -> R.string.ia_fas
             "threads" -> when (route) {
+                "thread_rules" -> R.string.tr_title
+                "rule_edit" -> R.string.tr_edit
+                "rule_apps" -> R.string.ia_pick
                 else -> R.string.ia_threads
             }
             "categories" -> R.string.ia_categories
@@ -197,7 +200,7 @@ internal class MainActivity:ComponentActivity(){
     override fun onConfigurationChanged(c:Configuration){super.onConfigurationChanged(c);redress()}
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("nav.root", history.first().name)
-        out.putString("nav.route", if (navigation.step) history.last().name else route)
+        out.putString("nav.route", if (navigation.step || route in rulePanes) history.last().name else route)
         out.putString("nav.arg", args)
         paper.saveInstance(out)
         super.onSaveInstanceState(out)
@@ -294,10 +297,7 @@ internal class MainActivity:ComponentActivity(){
         tabHeader.setPadding(spec.gutter,0,spec.gutter,0)
         val overlay=primary && glass && !spec.docked
         val viewport=scroll.layoutParams as FrameLayout.LayoutParams
-        val top=when {
-            primary -> spec.header
-            else -> 0
-        }
+        val top=if(primary)spec.header else 0
         val bottom=if(primary && !overlay)insetBottom+spec.clearance else 0
         if(viewport.topMargin!=top || viewport.bottomMargin!=bottom){
             viewport.topMargin=top;viewport.bottomMargin=bottom;scroll.layoutParams=viewport
@@ -361,7 +361,7 @@ internal class MainActivity:ComponentActivity(){
     fun back(){
         if(couiHost?.showing==true){couiHost?.dismiss();return}
         if(paper.interceptBack())return
-        if (route == "threads" && interceptRuleBack()) return
+        if(route in rulePanes && interceptRuleBack())return
         val page = history.last()
         when {
             navigation.back() -> move(history.last().y, if (history.last() === page) 0 else -1)
@@ -378,7 +378,6 @@ internal class MainActivity:ComponentActivity(){
             render(false,y,direction)
         }
         when(route){
-            "threads" -> if (!policyData.manager.loaded && pWritable) loadThreadManager()
             "fas" -> scanGames()
             "apps","sleep","white"->if(ready)readBook()
             "logs"->if(ready && !busy)readLogs()
@@ -445,7 +444,7 @@ internal class MainActivity:ComponentActivity(){
         when(route){
             "fas" -> if (!policyData.games.isNullOrEmpty()) bar.addView(iconButton("search", "搜索游戏") { searchGames() },lp(dp(48),dp(48)))
             "apps","white"->bar.addView(iconButton("search","搜索应用"){searchBook()},lp(dp(48),dp(48)))
-            "home","features","monitor","energy","logs","readback","cfg_freq","cfg_limits","tuning","threads","limiter","cfg_fas"->
+            "home","features","monitor","energy","logs","readback","cfg_freq","cfg_limits","tuning","threads","cfg_threads","limiter","cfg_fas"->
                 bar.addView(iconButton("refresh",if(demo)"刷新：确认连接本机模块" else "刷新"){refreshPage()},lp(dp(48),dp(48)))
         }
         if(primary)tabHeader.addView(bar,FrameLayout.LayoutParams(-1,-1))
@@ -548,7 +547,6 @@ internal class MainActivity:ComponentActivity(){
                 if(ready && status.running() && (restrictedCpu || status.hasCompleteCoreSample()))recordCores(status)
                 render()
                 if(ready)when(route){
-                    "threads" -> if (!policyData.manager.loaded) loadThreadManager()
                     "fas" -> scanGames()
                     "tuning" -> poll()
                     "apps","sleep","white"->readBook()
@@ -561,7 +559,6 @@ internal class MainActivity:ComponentActivity(){
     }
     fun requestConnection(){if(demo)ask("连接本机模块？","将申请 Root，读取已安装模块的状态与配置。不会启动或重启守护。","连接"){connect()} else connect()}
     fun refreshPage(){
-        if (route == "threads" && pWritable) return reloadThreadManager()
         when(refreshAction(route,demo,ready,busy)){
             RefreshAction.WAIT -> Unit
             RefreshAction.CONFIRM -> requestConnection()
@@ -642,13 +639,6 @@ internal class MainActivity:ComponentActivity(){
                     }
                     val data = policyData
                     if (presets != null) data.preset = presets
-                    if (pageName == "threads" && data.manager.tab == "thread_text") {
-                        // 配置原文编辑期间不按计数轮询整页重绘以免打断输入，但权限变化必须及时刷新，否则会一直卡在只读。
-                        val wasEditable = threadProfileEditable()
-                        status = st
-                        if (wasEditable != threadProfileEditable()) render()
-                        return@post
-                    }
                     val changed = presets != null || old.controlsChanged(st, pageName) || (pageName == "tuning" &&
                         ((kernel != null && data.kernel != kernel) || data.groupRanges != groups))
                     status = st
@@ -815,5 +805,5 @@ internal class MainActivity:ComponentActivity(){
         "ds_get","ds_state","ds_set","ds_white_add","ds_white_del","ds_seed_builtin","fas_game","fas_games","cat_set","cat_set_many",
         "preset_get","preset_apply","ktune_info","log_export","logs","ovr_show","ovr_clear","reset_all","pause","resume","restart","safemode_off",
         "ai_context","ai_mode","ai_snapshot","ai_apply","ai_cap_apply","ai_app_apply","ai_domain_get","ai_domain_apply",
-        "thread_rules_get","thread_rules_set","thread_profile_get","thread_profile_set","thread_profile_reset",KinApi.CONTEXT,KinApi.PREPARE,KinApi.APPLY)
+        "thread_rules_get","thread_rules_set",KinApi.CONTEXT,KinApi.PREPARE,KinApi.APPLY)
 }

@@ -20,7 +20,7 @@ class ControlStateTest {
         assertFalse(live.controlHandoff()); assertTrue(live.restrictedSaveAllowed(conf, groupChange(true)))
     }
     @Test fun repeatedReturnRecoversEvenWhenOnlyControlChanged() {
-        for (route in listOf("tuning", "threads", "cfg_limits", "limiter", "features")) {
+        for (route in listOf("tuning", "threads", "cfg_threads", "cfg_limits", "limiter", "features")) {
             assertTrue(route.isControlPage()); assertTrue(gap.controlsChanged(live,route))
             assertTrue(live.controlsChanged(gap,route)); assertFalse(live.controlsChanged(live + ("tick" to "93"),route))
         }

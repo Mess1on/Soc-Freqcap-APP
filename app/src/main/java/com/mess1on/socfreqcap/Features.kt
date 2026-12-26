@@ -16,9 +16,7 @@ private fun MainActivity.groups() = featureGroups(
     status, conf,
 )
 
-private fun MainActivity.openFeature(item: Feature) {
-    go(item.route, getString(item.title))
-}
+private fun MainActivity.openFeature(item: Feature) = go(item.route, getString(item.title))
 
 /** 调度模式置顶，其次 AI 调节与全局配置；连接提示保持在主操作之后。 */
 internal fun MainActivity.drawFeatures() {

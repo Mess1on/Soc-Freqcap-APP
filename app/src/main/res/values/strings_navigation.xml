@@ -149,6 +149,7 @@
     <string name="group_offline">Turn off Offline prime cores under Frequency limits → Limits before enabling adaptive cpuset.</string>
     <string name="core_title">Core controls</string>
     <string name="core_boost_off">Disable GPU Boost</string>
+    <string name="core_boost_scene_hint">Suppress low-load boosts in the active scene; yield for listed games, full performance, camera, screen off and handoff.</string>
     <string name="core_offline">Offline prime cores</string>
     <string name="core_min">Prime cores at minimum frequency</string>
     <string name="core_cpuset">Adaptive cpuset</string>

@@ -10,24 +10,22 @@ internal fun restoredRoute(name: String) = when (name) {
     "policy" -> "features"
     "cap" -> "cfg_freq"
     "cfg_games" -> "fas"
-    "thread_status", "thread_manage", "thread_rules", "cfg_threads", "rule_edit", "rule_apps" -> "thread_apps"
-    "thread_text" -> "thread_text"
     // Removed performance profiles: preserve old links without opening an editor.
     "ai_profiles" -> "ai"
     else -> name
 }
 
+internal val rulePanes = setOf("thread_rules", "rule_edit", "rule_apps")
 
 internal class Navigation {
     private val stack = mutableListOf(roots.first().copy())
-    private var editorY = 0
     val history: List<Screen> get() = stack
     val index get() = roots.indexOfFirst { it.name == stack.first().name }
     private val current get() = stack.last()
     val route get() = current.route
     val args get() = current.param
     val step get() = route in steps || (route == "quota" && current.name != "quota")
-    val backWithinPage get() = step || route in setOf("cfg_state", "cfg_fixed_scene", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
+    val backWithinPage get() = step || route in rulePanes || route in setOf("cfg_state", "cfg_fixed_scene", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
 
     fun open(name: String, title: String = "", arg: String = "", position: Int = 0): Boolean {
         val studio = current.name == "ai" || current.name == "ai_kin"
@@ -40,6 +38,7 @@ internal class Navigation {
                 "sleep" -> "apps"
                 "cfg_limits", "cfg_fixed_scene" -> "cfg_freq"
                 "cfg_fas" -> "fas"
+                "cfg_threads", in rulePanes -> "threads"
                 "cfg_state" -> "smart"
                 "cfg_category" -> "categories"
                 "cfg_learn", "cfg_temp" -> "smart_settings"
@@ -80,6 +79,8 @@ internal class Navigation {
                 if (!step) current.param = ""
                 current.pane = when (route) {
                     "cfg_fixed_scene" -> "cfg_limits"
+                    "rule_apps" -> "rule_edit"
+                    "rule_edit" -> "thread_rules"
                     else -> ""
                 }
             }

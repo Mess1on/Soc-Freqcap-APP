@@ -182,7 +182,7 @@ internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean
         "LIMITER_SAMPLE" -> r4("r4_limiter") && value.inRange(1..3)
         "THREAD_ALLOC", "THREAD_ALLOC_GAME" -> r4("r4_threads") && value.inRange(0..1)
         "THREAD_SCAN_SEC", "THREAD_DELAY_SEC", "THREAD_MAINT", "THREAD_IO", "THREAD_RENDER", "THREAD_WORK" ->
-            key in threadDefaults && r4("r4_threads") && get("ta_tune_api") == "1" && value.inRange(when (key) {
+            r4("r4_threads") && get("ta_tune_api") == "1" && value.inRange(when (key) {
                 "THREAD_SCAN_SEC" -> 2..30
                 "THREAD_DELAY_SEC" -> 0..10
                 else -> 0..2

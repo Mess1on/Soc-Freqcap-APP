@@ -49,7 +49,7 @@ class TabsTest {
         assertEquals("GPU", nav.args)
         assertFalse(nav.open("cfg_freq", arg = "GPU"))
         for ((pane, owner) in listOf("cfg_limits" to "cfg_freq", "cfg_fas" to "fas",
-            "cfg_learn" to "smart_settings", "cfg_temp" to "smart_settings")) {
+            "cfg_threads" to "threads", "cfg_learn" to "smart_settings", "cfg_temp" to "smart_settings")) {
             nav.open(pane)
             assertEquals(listOf("features", owner), nav.history.map { it.name })
             assertEquals(pane, nav.route)
@@ -59,7 +59,7 @@ class TabsTest {
         assertEquals(91, nav.history.first().y)
     }
     @Test fun advancedRowsReturnToTheMatchingControls() {
-        for ((owner, pane) in listOf("fas" to "cfg_fas")) {
+        for ((owner, pane) in listOf("fas" to "cfg_fas", "threads" to "cfg_threads")) {
             val nav = Navigation()
             nav.open("features")
             nav.open(if (owner == "fas") "cfg_games" else owner)

@@ -212,12 +212,6 @@ private fun ScreenPage(
             }
         },
         topBarBottomContent = {
-            if (page.id == "threads" && page.rows.firstOrNull() is Segments) {
-                val tabs = page.rows.first() as Segments
-                TabRowWithContour(tabs = tabs.labels, selectedTabIndex = tabs.selected,
-                    onTabSelected = { if (!busy && tabs.enabled) tabs.select(it) }, minWidth = 0.dp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp))
-            }
             if (searchable) TopAppBarSearchBar(
                 query = query,
                 onQueryChange = { query = it.take(128) },
@@ -245,8 +239,7 @@ private fun ScreenPage(
                     contentScale = ContentScale.Crop, alpha = page.wallpaperAlpha)
             }
             if (!searchable || search.isContentVisible) {
-                val pinned = page.id == "threads" && page.rows.firstOrNull() is Segments
-                PageList(page, scope, list, if (pinned) page.rows.drop(1) else page.rows, Modifier.topAppBarSearchContent(search))
+                PageList(page, scope, list, page.rows, Modifier.topAppBarSearchContent(search))
             }
             if (searchable && search.isResultsVisible) {
                 val filtered = if (homeSearch) settingsMatches(page.rows, query) else remember(page, query, active) {

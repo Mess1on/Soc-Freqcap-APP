@@ -39,7 +39,7 @@ private fun MainActivity.bookUi(): BookUi {
 }
 
 private val packagePattern = Regex("[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+")
-private fun validPackage(s: String) = s.length in 3..255 && packagePattern.matches(s)
+internal fun validPackage(s: String) = s.length in 3..255 && packagePattern.matches(s)
 private data class SceneSnapshot(
     val entries: List<AppEntry> = emptyList(),
     val manual: Fields = emptyMap(),
@@ -146,27 +146,26 @@ private fun MainActivity.sceneText(entry: AppEntry?): String {
 }
 
 /** One set of labels and actions for the page, search results and liquid rows. */
-internal class BookItem(
+private class BookItem(
     val pkg: String,
     val title: String,
     val trailing: String = "",
     val enabled: Boolean = true,
     val selected: Boolean = false,
-    val status: String = "",
     val onClick: (() -> Unit)? = null
 ) {
     fun entry() = Entry(
-        title = title, summary = if (status.isEmpty()) pkg else "$status · $pkg",
+        title = title, summary = pkg,
         value = trailing, pkg = pkg, selected = selected, enabled = enabled,
         link = onClick != null && enabled, click = onClick
     )
 }
 
-internal fun MainActivity.bookAppRow(box: LinearLayout, item: BookItem) {
+private fun MainActivity.bookAppRow(box: LinearLayout, item: BookItem) {
     if (emitCoui(item.entry())) return
     val pkg = item.pkg
     val title = item.title
-    val sub = if (item.status.isEmpty()) pkg else "${item.status} · $pkg"
+    val sub = pkg
     val trailing = item.trailing
     val enabled = item.enabled
     val selected = item.selected
@@ -180,7 +179,7 @@ internal fun MainActivity.bookAppRow(box: LinearLayout, item: BookItem) {
         if (onClick != null && enabled) {
             background = pressed(if (selected) alphaOf(accent, .08f) else 0)
             isFocusable = true
-            contentDescription = "$title，$pkg，${item.status}，$trailing"
+            contentDescription = "$title，$pkg，$trailing"
             setOnClickListener { onClick() }
         }
     }
@@ -211,6 +210,22 @@ private fun MainActivity.commitBookConfig(key: String, value: String) {
     save(mapOf(key to value))
 }
 
+private fun MainActivity.openAppThreadRules(pkg: String) {
+    if (!studioTarget(pkg)) return toast("当前应用包名不可用")
+    val state = policyData
+    val grant = status.ruleGrant(conf) ?: return toast(getString(R.string.tr_unavailable))
+    fetch(getString(R.string.tr_load), { api("thread_rules_get") }) { raw ->
+        val base = parseThreadRules(raw)
+        if (base == null || state !== policyData || status.ruleGrant(conf) != grant) {
+            toast(getString(R.string.tr_invalid)); render()
+        } else {
+            state.ruleBook = RuleBook(base, grant)
+            state.ruleQuery = pkg
+            go("thread_rules", getString(R.string.tr_title))
+        }
+    }
+}
+
 private fun MainActivity.chooseScene(packages: List<String>) {
     val pkgs = packages.distinct().filter { it.isNotBlank() }
     if (pkgs.isEmpty()) return
@@ -225,9 +240,16 @@ private fun MainActivity.chooseScene(packages: List<String>) {
     val tune = pkgs.singleOrNull()?.takeIf { studioTarget(it) && currentId != "game" &&
         current?.mode !in listOf("full", "keep", "soff") && !bookUi().multi }
     val items = choices.map { it.second } + if (tune != null) listOf("AI 调节此应用") else emptyList()
-    choose("应用场景", items, selected) { index ->
-        if (index == choices.size && tune != null) {
+    val threadIndex = items.size
+    val threadAllowed = pkgs.size == 1 && status.ruleGrant(conf) != null && currentId != "game"
+    val menu = items + if (threadAllowed) listOf(getString(R.string.tr_app_thread_rules)) else emptyList()
+    choose("应用场景", menu, selected) { index ->
+        if (tune != null && index == choices.size) {
             if (studioReady && route == "apps") go("ai", "单应用调节", tune)
+            return@choose
+        }
+        if (index == threadIndex && threadAllowed) {
+            openAppThreadRules(pkgs.single())
             return@choose
         }
         if (index !in choices.indices) return@choose
