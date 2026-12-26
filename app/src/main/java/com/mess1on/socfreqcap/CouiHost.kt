@@ -99,7 +99,7 @@ internal class CouiHost(private val ui: MainActivity) {
     private fun model(current: Screen, root: Boolean): PageModel = with(ui) {
         val route = current.route
         val content = collect {
-            if (route !in listOf("home", "wallpaper", "theme", "features", "about", "support") && !ready) {
+            if (route !in listOf("home", "cover", "wallpaper", "theme", "features", "about", "support") && !ready) {
                 val title = when { demo -> "只读预览"; connected -> "模块已停用"; else -> "模块未连接" }
                 card { row(this, title, if (demo) "示例数据，不写入设备" else currentError.take(72),
                     if (!connected) "连接" else "", icon = "info", action = if (!connected) ({ requestConnection() }) else null) }
@@ -130,7 +130,7 @@ internal class CouiHost(private val ui: MainActivity) {
                 route == "apps" || route == "white" -> { q ->
                     if (epoch == from) couiBookSearch(q) else emptyList()
                 }
-                route == "ai_pick" || route == "rule_apps" || (route == "fas" && (policyData.games?.size ?: 0) > 8) -> { q ->
+                route == "ai_pick" || route == "apps" || (route == "fas" && (policyData.games?.size ?: 0) > 8) -> { q ->
                     content.filterIsInstance<Group>().flatMap { it.rows }.filterIsInstance<Entry>().filter {
                         it.pkg != null && (it.title.contains(q, true) || it.pkg.orEmpty().contains(q, true))
                     }

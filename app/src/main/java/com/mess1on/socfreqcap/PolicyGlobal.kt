@@ -28,6 +28,9 @@ internal fun MainActivity.limiterPage() {
 internal fun MainActivity.globalPage() {
     val f = PolicyForm(this, ready && !demo)
     val smart = conf["STRATEGY"] == "smart"
+    if (status["r4_charge"] == "1" && "CHG_UNCAP" in conf) card {
+        f.flag(this, "CHG_UNCAP", getString(R.string.charge_release), getString(R.string.charge_hint), 1)
+    }
     if (smart) {
         section("低电保护", "仅智能调度")
         card {

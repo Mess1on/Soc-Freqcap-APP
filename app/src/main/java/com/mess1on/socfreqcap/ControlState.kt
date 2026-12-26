@@ -11,21 +11,21 @@ internal fun Fields.offersControl(flag: String): Boolean = r4(flag) || (
 internal fun Fields.controlHandoff() = this["cpu_control"] == "pending" || this["handoff_pending"] == "1"
 
 internal fun String.isControlPage() = when (this) {
-    in rulePanes -> true
-    "features", "cfg_freq", "cfg_limits", "threads", "cfg_threads", "tuning", "limiter", "fas", "cfg_fas" -> true
+    "features", "global", "cfg_freq", "cfg_limits", "threads", "tuning", "limiter", "fas", "cfg_fas" -> true
     else -> false
 }
 
 private val controls = listOf("alive", "paused", "disabled", "safemode", "pid", "strat", "cap_only", "sf_options",
-    "cpu_control", "cpu_system", "cpu_downonly", "handoff_pending", "r4_kernel", "r4_cpuset", "r4_boost",
-    "r4_min", "r4_offline", "r4_threads", "r4_limiter", "ta_tune_api", "ta_rules_api", "r4_fas", "fas_api", "fas_tune_api")
+    "cpu_control", "cpu_system", "cpu_downonly", "handoff_pending", "r4_charge", "r4_kernel", "r4_cpuset", "r4_boost",
+    "r4_min", "r4_offline", "r4_threads", "r4_limiter", "ta_tune_api", "ta_rules_api", "ta_profile_api", "ta_bind_api", "r4_fas", "fas_api", "fas_tune_api")
 
 internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
     if (controls.any { this[it] != next[it] }) return true
     if ((this["state"] in setOf("full", "game")) != (next["state"] in setOf("full", "game"))) return true
     val keys = when (page) {
         "tuning" -> listOf("kt_active", "kt_cpuset_state", "kt_cpuset_active", "ta_pending", "screen", "state")
-        "threads" -> listOf("ta_scene", "ta_state", "ta_why", "ta_custom", "ta_rules_count", "state")
+        "threads" -> listOf("ta_scene", "ta_state", "ta_why", "ta_custom", "ta_rules_count", "state",
+            "ta_active", "ta_candidates", "ta_pending", "ta_maint", "ta_io", "ta_render", "ta_work", "fas_exclusive")
         "cfg_freq" -> listOf("r4_min_state", "r4_offline_state", "gbo", "gbo_detail")
         "limiter" -> listOf("lim", "lmwhy", "lmsrc")
         "fas" -> listOf("fas_state", "fas_effective", "fas_pending")

@@ -1,0 +1,25 @@
+<resources>
+    <string name="cover_title">Overview card background</string>
+    <string name="cover_wave">Waves</string>
+    <string name="cover_rain">Neon Nekomata</string>
+    <string name="cover_bloom">Moonflower Whitewing</string>
+    <string name="cover_latte">Afternoon Artist</string>
+    <string name="cover_frost">Ice Crystal Blue</string>
+    <string name="cover_azure">Azure Seabreeze</string>
+    <string name="cover_photo">Custom photo</string>
+    <string name="cover_follow">Follow wallpaper settings</string>
+    <string name="cover_preview">Preview</string>
+    <string name="cover_loading">Working…</string>
+    <string name="cover_choices">Built-in backgrounds</string>
+    <string name="cover_pick">Choose a photo</string>
+    <string name="cover_private">Only the overview card changes. A copy stays on this device.</string>
+    <string name="cover_apply">Apply to overview card</string>
+    <string name="cover_applied">Overview card updated</string>
+    <string name="cover_error">Cannot process image. Check its format and free space.</string>
+    <string name="cover_discard">Discard this change?</string>
+    <string name="cover_keep">The current card background will stay in place.</string>
+    <string name="cover_drop">Discard</string>
+    <string name="cover_battery">Battery</string>
+    <string name="cover_move">Drag to reposition. Pinch to zoom.</string>
+    <string name="cover_reset">Reset framing</string>
+</resources>

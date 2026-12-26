@@ -1,0 +1,4 @@
+<resources>
+    <string name="charge_release">Release limits while charging</string>
+    <string name="charge_hint">Release CPU and GPU caps while charging or fully charged. Unplug to resume the current policy. System thermal limits still apply.</string>
+</resources>

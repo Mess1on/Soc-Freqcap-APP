@@ -179,6 +179,7 @@ internal fun MainActivity.drawSettings(destination: String){
             section(getString(R.string.ia_appearance))
             card {
                 row(this,getString(R.string.ia_theme),getString(R.string.ia_theme_hint),icon="sun",link=true){go("theme",getString(R.string.ia_appearance))}
+                row(this,getString(R.string.cover_title),value=cover.label(),icon="photo",link=true){cover.open()}
                 row(this,"自定义背景",if(paper.state==null)"未设置" else "已设置",icon="photo", link = true){paper.open()}
             }
             section(getString(R.string.ia_device))

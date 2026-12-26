@@ -14,7 +14,7 @@
     <string name="ia_mode_smart">当前：智能调度</string>
     <string name="ia_mode_hint">固定限频或智能调度</string>
     <string name="ia_global">全局配置</string>
-    <string name="ia_battery">低电与夜间设置</string>
+    <string name="ia_battery">充电、低电与夜间设置</string>
     <string name="ia_global_hint">辅助调速、低电与夜间</string>
     <string name="ia_cap">限频策略</string>
     <string name="ia_freq">频点</string>
@@ -149,7 +149,6 @@
     <string name="group_offline">请先在「限频策略 → 频点」关闭超大核离线，再启用自适配 cpuset。</string>
     <string name="core_title">核心控制</string>
     <string name="core_boost_off">禁止 GPU Boost</string>
-    <string name="core_boost_scene_hint">按当前场景抑制低负载抬频；名单游戏、满血、相机、熄屏及交权时让位。</string>
     <string name="core_offline">超大核离线</string>
     <string name="core_min">超大核最低频</string>
     <string name="core_cpuset">自适配 cpuset</string>

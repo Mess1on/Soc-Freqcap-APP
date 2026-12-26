@@ -24,7 +24,8 @@ internal fun MainActivity.learnPage() {
     section("场景")
     card {
         f.flag(this, "COOL_PERF", "低温性能", "凉快且轻载时略微放宽", 1)
-        f.flag(this, "CHARGE_SAVER", "充电时也省电")
+        if (status["r4_charge"] != "1" || conf["CHG_UNCAP"] == "0")
+            f.flag(this, "CHARGE_SAVER", "充电时也省电")
         f.bar(this, "DRAIN_HIGH", "高耗电判定", 5..40, 14, "%/小时")
     }
     f.finish()

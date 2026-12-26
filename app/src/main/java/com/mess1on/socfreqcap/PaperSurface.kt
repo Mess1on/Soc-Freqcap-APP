@@ -10,15 +10,27 @@ internal class PaperSurface(private val paper:Paper,private val base:Int,private
     private val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val target=RectF()
     private var overlay:Shader?=null
+    private var frame=if(hero)paper.frame else null
+    fun reframe(next:CoverFrame){
+        if(!hero || next==frame)return
+        frame=next
+        place(bounds)
+        invalidateSelf()
+    }
+    private fun place(bounds:Rect){
+        if(bounds.isEmpty)return
+        val b=paper.display
+        val r=frame?.rect(b.width,b.height,bounds.width(),bounds.height())
+            ?: paperRect(b.width,b.height,bounds.width(),bounds.height(),paper.style)
+        val left=bounds.left+r.x;val top=bounds.top+r.y
+        target.set(left,top,left+r.w,top+r.h)
+    }
     override fun onBoundsChange(bounds:Rect){
         super.onBoundsChange(bounds)
         if(bounds.isEmpty)return
-        val b=paper.display
-        val r=paperRect(b.width,b.height,bounds.width(),bounds.height(),paper.style)
-        val left=bounds.left+r.x;val top=bounds.top+r.y
-        target.set(left,top,left+r.w,top+r.h)
+        place(bounds)
         if(hero)overlay=LinearGradient(bounds.left.toFloat(),0f,bounds.right.toFloat(),0f,
-            intArrayOf(0xb2061328.toInt(),0xa4061328.toInt(),0x95061328.toInt()),floatArrayOf(0f,.55f,1f),Shader.TileMode.CLAMP)
+            intArrayOf(0xc0061328.toInt(),0x9c061328.toInt(),0x36061328,0x24061328),floatArrayOf(0f,.40f,.72f,1f),Shader.TileMode.CLAMP)
     }
     override fun draw(canvas:Canvas){
         if(bounds.isEmpty)return
@@ -43,6 +55,7 @@ internal class PaperView(ui:MainActivity,private val hero:Boolean):View(ui){
 
 internal val MainActivity.activePaper get()=paper.state
 internal val MainActivity.pagePaper get()=activePaper?.takeIf{it.style.target!=PaperTarget.HERO}
-internal val MainActivity.heroPaper get()=activePaper?.takeIf{it.style.target!=PaperTarget.PAGES}
+internal val MainActivity.legacyHero get()=activePaper?.takeIf{it.style.target!=PaperTarget.PAGES}
+internal val MainActivity.heroPaper get()=if(cover.followsWallpaper) legacyHero else cover.saved
 internal val MainActivity.cardTint get()=pagePaper?.let{alphaOf(surface,it.style.cards/100f)}?:surface
 internal val MainActivity.readableInk get()=if(pagePaper!=null)ink else muted

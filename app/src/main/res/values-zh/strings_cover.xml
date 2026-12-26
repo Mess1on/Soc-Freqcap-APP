@@ -1,0 +1,25 @@
+<resources>
+    <string name="cover_title">概览卡片背景</string>
+    <string name="cover_wave">默认波纹</string>
+    <string name="cover_rain">霓虹猫姬</string>
+    <string name="cover_bloom">月花白羽</string>
+    <string name="cover_latte">午后画师</string>
+    <string name="cover_frost">冰晶蓝眸</string>
+    <string name="cover_azure">晴海蓝羽</string>
+    <string name="cover_photo">自定义图片</string>
+    <string name="cover_follow">跟随原背景设置</string>
+    <string name="cover_preview">效果预览</string>
+    <string name="cover_loading">处理中…</string>
+    <string name="cover_choices">内置背景</string>
+    <string name="cover_pick">从手机选择图片</string>
+    <string name="cover_private">只更换概览主卡，图片副本保存在本机。</string>
+    <string name="cover_apply">应用到概览卡片</string>
+    <string name="cover_applied">已更新概览卡片背景</string>
+    <string name="cover_error">无法处理图片，请检查图片格式和可用空间。</string>
+    <string name="cover_discard">放弃这次换图？</string>
+    <string name="cover_keep">当前卡片背景不会改变。</string>
+    <string name="cover_drop">放弃</string>
+    <string name="cover_battery">电量</string>
+    <string name="cover_move">单指拖动图片，双指捏合缩放</string>
+    <string name="cover_reset">重置取景</string>
+</resources>

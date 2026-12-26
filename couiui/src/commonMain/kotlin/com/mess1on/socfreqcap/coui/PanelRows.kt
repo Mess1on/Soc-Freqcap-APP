@@ -140,6 +140,10 @@ private fun PanelRow(row: Element, icon: suspend (String) -> ImageBitmap?) {
             maxLines = 2,
             colors = if (row.secondary) ButtonDefaults.textButtonColors() else ButtonDefaults.textButtonColorsPrimary(),
         )
+        is InlineContent -> row.draw()
+        is ThreadTools -> ThreadToolbar(row)
+        is ThreadProfileEditor -> ThreadProfileEditorField(row)
+        is ThreadProfileSearch -> ThreadProfileSearchBar(row)
         is Entry -> EntryRow(row, icon)
         is RangeRow -> RangePreference(row)
         is Picture -> Image(

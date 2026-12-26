@@ -11,7 +11,7 @@ internal fun curve(values:List<Float>,maxGHz:Float):List<Float> = if (maxGHz<=0f
     else values.takeLast(40).map{(it/maxGHz).coerceIn(0f,1f)}
 
 // The engraving on the hero is decorative. The time series lives in its own labelled panel below.
-private class Tide(private val ui:MainActivity):View(ui){
+internal class Tide(private val ui:MainActivity):View(ui){
     private val pen=Paint(Paint.ANTI_ALIAS_FLAG)
     private val waves=List(41){Path()}
     private val blade=Path()
@@ -79,7 +79,7 @@ internal class OverviewHero(
     val track: TextView, val peak: TextView, val detail: TextView,
 )
 
-internal fun MainActivity.overviewHero(): OverviewHero {
+internal fun MainActivity.overviewHero(image:Paper?=heroPaper, preview:Boolean=false): OverviewHero {
     // 滚动容器可能不限定高度；先量内容，再让背景填满主卡。
     val frame=object: FrameLayout(this) {
         override fun onMeasure(w:Int,h:Int){
@@ -88,7 +88,12 @@ internal fun MainActivity.overviewHero(): OverviewHero {
                 MeasureSpec.makeMeasureSpec(measuredHeight,MeasureSpec.EXACTLY))
         }
     }.apply{background=round(accent,30);clipToOutline=true}
-    val artwork=heroPaper?.let{ selected -> PaperView(this,true).apply{show(selected)} } ?: Tide(this)
+    val artwork=image?.let{ selected -> PaperView(this,true).apply{show(selected)} } ?: Tide(this)
+    if (!preview) {
+        frame.isFocusable = true
+        frame.foreground = pressed(radius=30)
+        frame.setOnClickListener { cover.open() }
+    }
     frame.addView(artwork,FrameLayout.LayoutParams(-1,0))
     val content=column().apply{setPadding(dp(21),dp(18),dp(18),dp(20))}
     val white=Color.WHITE
@@ -110,7 +115,9 @@ internal fun MainActivity.overviewHero(): OverviewHero {
     ghz.addView(peak,lp(-2,-2));ghz.addView(label("GHz",17,white,true),lp(-2,-2).apply{marginStart=dp(8);gravity=Gravity.BOTTOM;bottomMargin=dp(9)})
     content.addView(ghz,lp().apply{topMargin=dp(4)})
     val detail=label("",14,white,true).apply{setLineSpacing(dp(3).toFloat(),1f)}
-    content.addView(detail,lp().apply{topMargin=dp(12)})
+    val footer=horizontal().apply { minimumHeight=dp(28) }
+    footer.addView(detail,lp(0,-2,1f))
+    content.addView(footer,lp().apply{topMargin=dp(10)})
     frame.addView(content,FrameLayout.LayoutParams(-1,-2))
     return OverviewHero(frame,state,jump,track,peak,detail)
 }

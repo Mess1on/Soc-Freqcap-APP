@@ -118,6 +118,7 @@ internal class BackgroundEditor(private val ui:MainActivity){
         if(busy || !editing)return
         val next=if(reset)null else draft?:return
         task(if(reset)"正在恢复" else "正在保存",{PaperStore.save(context,next)}){
+            if (next != null && next.style.target != PaperTarget.PAGES) ui.cover.followWallpaper()
             state=next;draft=next;dirty=false;problem=""
             ui.applyPaper()
             ui.toast(if(reset)"已恢复默认背景" else "背景已应用")

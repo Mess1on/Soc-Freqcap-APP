@@ -146,6 +146,7 @@ internal fun Fields.summary():String = when {
     }
     canReportFas() && get("state")=="game" && (get("fas_effective")=="1" || values.any{it.contains(",fas,")}) -> "FAS 待复核"
     get("state") in listOf("game","full") && get("handoff_pending")!="0" -> "交权待确认"
+    get("state")=="full" && get("reason")=="charging" -> "充电 · 系统调度"
     downOnlyCpu() && get("state")=="game" -> "游戏 · 系统调度"
     downOnlyCpu() && get("state")=="full" && get("reason")!="camera" -> when(get("reason")) {
         "boot" -> "开机满血 · 系统调度"

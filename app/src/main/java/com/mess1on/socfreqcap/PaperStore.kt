@@ -13,18 +13,19 @@ import java.io.*
 import java.util.concurrent.Executors
 import kotlin.math.*
 
-internal data class Paper(val picture:Bitmap, val display:Bitmap, val style:PaperStyle)
+/** frame 只随主卡的显示副本传递，不进入整页壁纸文件。 */
+internal data class Paper(val picture:Bitmap, val display:Bitmap, val style:PaperStyle, val frame:CoverFrame?=null)
 
 /** Accessed only on the background lane. Never store the picker URI or the original file. */
 internal object PaperStore {
     val worker = Executors.newSingleThreadExecutor { r -> Thread(r,"Soc-wallpaper").apply {isDaemon=true} }
-    private fun file(context:Context):AtomicFile {
+    private fun file(context:Context, cover:Boolean):AtomicFile {
         val name = if (BuildConfig.SOC_PREVIEW) "prism-background-v1" else "soc-background-v1"
-        return AtomicFile(File(context.noBackupFilesDir, name))
+        return AtomicFile(File(context.noBackupFilesDir, if (cover) "$name-cover" else name))
     }
 
-    fun load(context:Context, lowRam:Boolean):Paper? {
-        val store=file(context)
+    fun load(context:Context, lowRam:Boolean, cover:Boolean=false):Paper? {
+        val store=file(context,cover)
         val input=try { store.openRead() } catch (_: FileNotFoundException) { return null }
         return DataInputStream(BufferedInputStream(input)).use { stream ->
             val style=PaperStyle.read(stream)
@@ -40,8 +41,8 @@ internal object PaperStore {
             Paper(b,soften(b,style.blur),style)
         }
     }
-    fun save(context:Context, paper:Paper?) {
-        val store=file(context)
+    fun save(context:Context, paper:Paper?, cover:Boolean=false) {
+        val store=file(context,cover)
         if(paper==null){
             store.delete()
             check(!store.baseFile.exists() && !File(store.baseFile.path+".bak").exists())

@@ -8,6 +8,20 @@ class ControlStateTest {
     private val live = fields("alive=1\npid=1234\nsf_options=1\ncap_only=1\ncpu_downonly=1\nstrat=0\ncpu_control=downonly\nhandoff_pending=0\nstate=normal\nscreen=on\nr4_kernel=1\nr4_cpuset=1\nr4_threads=1\nr4_offline=1\nr4_boost=1\nr4_min=1\nr4_limiter=1")
     private val gap = live + fields("cpu_control=pending\nstate=unknown\nreason=focus_wait\nscreen=unknown")
     private val conf = fields("STRATEGY=cap\nKERNEL_TUNE=2\nKT_CPUSET=0\nBIG_OFFLINE=0\nTHREAD_ALLOC=0")
+    @Test fun chargeReleaseIsGlobalAndRequiresCapableDaemon() {
+        assertTrue("global".isControlPage())
+        val toggle=mapOf("CHG_UNCAP" to "0")
+        for ((id, strategy) in listOf("0" to "cap", "1" to "smart")) {
+            val cfg=mapOf("STRATEGY" to strategy,"CHG_UNCAP" to "1","QUIET_NIGHT_S" to "300")
+            val st=live + fields("r4_charge=1\nstrat=$id\nstate=full\nreason=charging")
+            assertEquals("充电 · 系统调度", st.summary())
+            assertTrue(st.restrictedSaveAllowed(cfg, toggle + ("QUIET_NIGHT_S" to "600")))
+            assertFalse((st - "r4_charge").restrictedSaveAllowed(cfg, toggle))
+            assertFalse(st.restrictedSaveAllowed(cfg, mapOf("CHG_UNCAP" to "2")))
+            assertFalse(st.restrictedSaveAllowed(cfg - "CHG_UNCAP", toggle))
+            assertFalse(st.restrictedImportAllowed("CHG_UNCAP","1"))
+        }
+    }
     @Test fun focusGapIsNotMissingHardware() {
         for (key in listOf("r4_kernel", "r4_threads", "r4_cpuset", "r4_offline", "r4_boost", "r4_min", "r4_limiter")) {
             assertTrue(gap.offersControl(key)); assertFalse(gap.r4(key))
@@ -20,7 +34,7 @@ class ControlStateTest {
         assertFalse(live.controlHandoff()); assertTrue(live.restrictedSaveAllowed(conf, groupChange(true)))
     }
     @Test fun repeatedReturnRecoversEvenWhenOnlyControlChanged() {
-        for (route in listOf("tuning", "threads", "cfg_threads", "cfg_limits", "limiter", "features")) {
+        for (route in listOf("tuning", "threads", "cfg_limits", "limiter", "features")) {
             assertTrue(route.isControlPage()); assertTrue(gap.controlsChanged(live,route))
             assertTrue(live.controlsChanged(gap,route)); assertFalse(live.controlsChanged(live + ("tick" to "93"),route))
         }

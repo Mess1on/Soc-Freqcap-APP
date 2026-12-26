@@ -1,0 +1,4 @@
+<resources>
+    <string name="charge_release">充电时自动放开</string>
+    <string name="charge_hint">充电或充满时，撤销模块的 CPU 和 GPU 限频。拔电后恢复原策略，系统温控仍然有效。</string>
+</resources>
