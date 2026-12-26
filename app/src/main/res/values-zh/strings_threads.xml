@@ -1,5 +1,6 @@
 <resources>
-    <string name="tr_title">应用与线程规则</string>
+    <string name="tr_title">应用线程规则</string>
+    <string name="tr_app_thread_rules">编辑此应用线程</string>
     <string name="tr_edit">编辑规则</string>
     <string name="tr_daily">日常应用</string>
     <string name="tr_daily_hint">普通前台应用的自动分配与自定义规则</string>
@@ -13,7 +14,8 @@
     <string name="tr_safe_hint">只处理前台主进程。切换应用或熄屏时撤回，不改 cpuset、优先级或已有的更窄限制。</string>
     <string name="tr_plan">自动分配预设</string>
     <string name="tr_plan_hint">仅填入上方六项，保存后生效。自定义规则与场景开关不受影响。</string>
-    <string name="tr_entry">自选 CPU、按线程名或前缀分配</string>
+    <string name="tr_entry">从应用页面进入，按应用编辑线程规则</string>
+    <string name="tr_app_only">当前只显示此应用的线程规则；线程规则只能作用于应用前台会话。</string>
     <string name="tr_summary">已载入 %1$s 条 · 自定义生效 %2$s 个线程</string>
     <string name="tr_load">读取规则</string>
     <string name="tr_reload">重新读取</string>

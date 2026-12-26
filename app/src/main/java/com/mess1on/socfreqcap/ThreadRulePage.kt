@@ -49,7 +49,10 @@ internal fun MainActivity.interceptRuleBack(): Boolean {
         }
         return true
     }
-    if (!edit) state.ruleBook = null
+    if (!edit) {
+        state.ruleBook = null
+        state.ruleQuery = ""
+    }
     return false
 }
 
@@ -86,6 +89,7 @@ internal fun MainActivity.threadRulesPage() {
         return
     }
     if (route == "rule_edit") return editRule(book)
+    val appFilter = data.ruleQuery.takeIf(::validPackage)
     val matches = resources.getStringArray(R.array.tr_matches)
     val targets = resources.getStringArray(R.array.tr_targets)
     fun edit(i:Int) {
@@ -94,8 +98,14 @@ internal fun MainActivity.threadRulesPage() {
     }
     section(getString(R.string.tr_count,book.rows.size),if(book.dirty)tr(R.string.tr_pending) else "")
     card {
-        row(this,tr(R.string.tr_add), if(book.rows.isEmpty())tr(R.string.tr_empty) else "",icon="add",enabled=book.rows.size<RULE_LIMIT,link=true){edit(-1)}
+        row(this,tr(R.string.tr_add), if (appFilter != null) "" else if(book.rows.isEmpty())tr(R.string.tr_empty) else "",icon="add",enabled=book.rows.size<RULE_LIMIT,link=true){
+            if (appFilter != null) {
+                data.ruleBook = book.copy(index=-1, item=ThreadRule(pkg=appFilter))
+                go("rule_edit",tr(R.string.tr_edit))
+            } else edit(-1)
+        }
         book.rows.forEachIndexed { i,r ->
+            if (appFilter != null && r.pkg != appFilter) return@forEachIndexed
             val label = installed.firstOrNull { it.first == r.pkg }?.second ?: r.pkg
             val detail = matches[r.match.ordinal] + if(r.name.isEmpty())"" else " · ${r.name}"
             val value = targets.getOrNull(ruleTargets.indexOf(r.target)) ?: "CPU ${r.target}"
@@ -120,6 +130,7 @@ internal fun MainActivity.threadRulesPage() {
         }
         button(tr(R.string.tr_discard),!busy,true) {data.ruleBook=RuleBook(book.base,book.grant);render()}
     } else button(tr(R.string.tr_reload),pWritable,true){openRules()}
+    if (appFilter != null) note(tr(R.string.tr_app_only))
     note(tr(R.string.tr_priority));note(tr(R.string.tr_notice))
 }
 

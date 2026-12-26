@@ -196,32 +196,27 @@ private val MainActivity.threadAdvanced get() = threadSupported && status["ta_tu
 
 internal fun MainActivity.threadPage() {
     if (threadSupported) modeHint()
-    val f = PolicyForm(this, fixedToolsEditable && threadSupported)
     val game = status["ta_scene"] == "game" || status["state"] == "game"
     val scene = if (game) "游戏场景" else "日常场景"
     val advanced = getString(R.string.ia_advanced)
     val summary = when {
-        !threadSupported -> "当前守护未开放线程分配。"
+        !threadSupported -> "当前守护未开放线程规则。"
         capOnly -> listOfNotNull(status["ta_state"], status["ta_why"]).filterNot { it.isBlank() || it == "-" }
-            .joinToString(" · ").ifBlank { "等待守护上报分配状态。" }
-        status.inFas() -> "FAS 接管时暂停本游戏的线程分配，原设置保留。"
-        !pCap -> "智能调度下暂停线程分配。"
-        !f.on(if (game) "THREAD_ALLOC_GAME" else "THREAD_ALLOC") -> "${scene}未开启，线程由系统调度。"
+            .joinToString(" · ").ifBlank { "等待守护上报线程状态。" }
+        game -> "名单游戏不应用 Soc 线程规则，线程由原厂调度。"
+        status.inFas() -> "FAS 仅用于名单游戏；日常应用不受 FAS 影响。"
+        !pCap -> "智能调度下暂停应用线程规则。"
         !status["ta_state"].isNullOrBlank() -> listOfNotNull(status["ta_state"], status["ta_why"]?.takeUnless { it.isBlank() || it == "-" }).joinToString(" · ")
-        else -> "等待守护上报分配状态。"
+        else -> "请从应用页面进入，编辑该应用的线程规则。"
     }
     card {
         policyReading(this, getString(R.string.ia_threads), scene, icon = if (coui) "threads" else "cpu")
-        f.flag(this, "THREAD_ALLOC", getString(R.string.tr_daily), getString(R.string.tr_daily_hint))
-        f.flag(this, "THREAD_ALLOC_GAME", getString(R.string.tr_game), getString(R.string.tr_game_hint))
-        line(this)
         body(this, summary)
     }
-    f.finish()
     val tag = when {
         !threadAdvanced || !fixedToolsEditable -> "只读"
         policyData.hint("thread-tuning").isNotEmpty() -> "待保存"
-        threadDefaults.all { (k, v) -> f.n(k, v) == v } -> "推荐"
+        threadDefaults.all { (k, v) -> conf[k] == v.toString() } -> "推荐"
         else -> "自定义"
     }
     threadRulesEntry()
@@ -245,10 +240,10 @@ internal fun MainActivity.threadTuning() {
     card {
         f.pick(this, "THREAD_MAINT", "日常维护线程", listOf("自动", "非峰值区", "系统"))
         f.pick(this, "THREAD_IO", "日常读写线程", listOf("自动", "低算力区", "系统"))
-        f.pick(this, "THREAD_RENDER", "游戏图形提交", listOf("自动", "峰值区", "系统"))
-        f.pick(this, "THREAD_WORK", "游戏轻量作业", listOf("自动", "中间区", "系统"))
+        f.pick(this, "THREAD_RENDER", "图形提交线程", listOf("自动", "峰值区", "系统"))
+        f.pick(this, "THREAD_WORK", "轻量作业线程", listOf("自动", "中间区", "系统"))
     }
-    note("系统表示不干预此类线程。自动模式按本机拓扑和负载选择可用核心。")
+    note("线程高级参数只作为应用规则的默认角色提示；名单游戏不应用 Soc 线程规则。系统表示不干预此类线程。")
     if (supported) {
         val names = resources.getStringArray(R.array.tr_plans)
         val picked = threadPlans.indexOfFirst { plan -> plan.all { (k, v) -> f.n(k, -1) == v } }
@@ -265,6 +260,6 @@ internal fun MainActivity.threadTuning() {
         }
         note(getString(R.string.tr_plan_hint))
     }
-    f.finish(confirm = "高级调节只改变线程角色和扫描节奏，不开启日常或游戏分配。",
+    f.finish(confirm = "高级调节只改变应用线程规则的默认角色和扫描节奏，不开启游戏线程接管。",
         batch = threadDefaults.mapValues { (key, value) -> f.value(key, value.toString()) })
 }

@@ -126,9 +126,10 @@ internal fun Fields.ruleGrant(config: Fields): RuleGrant? {
         number("pid") <= 1 || get("strat") != "0" || config["STRATEGY"] != "cap") return null
     if ((restrictedCpu() || get("cap_only") == "1") && !r4("r4_threads")) return null
     val daily = config["THREAD_ALLOC"] ?: return null
-    val game = config["THREAD_ALLOC_GAME"] ?: return null
-    if (daily !in listOf("0", "1") || game !in listOf("0", "1")) return null
-    return RuleGrant(getValue("pid"), cpuMode(), daily, game)
+    // Thread rules are application-scoped. THREAD_ALLOC_GAME is retained in
+    // the daemon config for backward compatibility but is not an app grant.
+    if (daily !in listOf("0", "1")) return null
+    return RuleGrant(getValue("pid"), cpuMode(), daily, "0")
 }
 
 internal data class RuleBook(
