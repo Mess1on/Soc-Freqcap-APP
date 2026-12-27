@@ -79,7 +79,7 @@ internal class OverviewHero(
     val track: TextView, val peak: TextView, val detail: TextView,
 )
 
-internal fun MainActivity.overviewHero(image:Paper?=heroPaper, preview:Boolean=false): OverviewHero {
+internal fun MainActivity.overviewHero(image:Paper?=heroPaper, preview:Boolean=false, ink:Int=cover.textColor): OverviewHero {
     // 滚动容器可能不限定高度；先量内容，再让背景填满主卡。
     val frame=object: FrameLayout(this) {
         override fun onMeasure(w:Int,h:Int){
@@ -88,7 +88,12 @@ internal fun MainActivity.overviewHero(image:Paper?=heroPaper, preview:Boolean=f
                 MeasureSpec.makeMeasureSpec(measuredHeight,MeasureSpec.EXACTLY))
         }
     }.apply{background=round(accent,30);clipToOutline=true}
-    val artwork=image?.let{ selected -> PaperView(this,true).apply{show(selected)} } ?: Tide(this)
+    // 透明度低于 100% 时把默认波纹垫在下面，图片变淡而不是露出纯蓝色。
+    val artwork:View=if(image==null) Tide(this) else FrameLayout(this).let { stack ->
+        if(image.style.visible<100)stack.addView(Tide(this),FrameLayout.LayoutParams(-1,-1))
+        stack.addView(PaperView(this,true,ink,image.style.visible<100).apply{show(image)},FrameLayout.LayoutParams(-1,-1))
+        stack
+    }
     if (!preview) {
         frame.isFocusable = true
         frame.foreground = pressed(radius=30)
@@ -96,12 +101,13 @@ internal fun MainActivity.overviewHero(image:Paper?=heroPaper, preview:Boolean=f
     }
     frame.addView(artwork,FrameLayout.LayoutParams(-1,0))
     val content=column().apply{setPadding(dp(21),dp(18),dp(18),dp(20))}
-    val white=Color.WHITE
+    val white=ink
+    val lightInk=colorLuminance(ink)>=158
     val top=horizontal()
     val state=label(if(connected || demo)status.summary() else if(currentError.isBlank())"检查连接中" else "模块未连接",16,white,true)
     top.addView(state,lp(0,-2,1f))
     val jump=label(when{demo->"只读预览";!connected->"连接";else->status["soc"]?.uppercase()?:"设备"},12,white,true).apply{
-        background=round(alphaOf(0xff071934.toInt(),.62f),20);setPadding(dp(12),dp(7),dp(12),dp(7));gravity=Gravity.CENTER;maxWidth=dp(132);maxLines=2
+        background=round(if(lightInk) alphaOf(0xff071934.toInt(),.62f) else alphaOf(Color.WHITE,.66f),20);setPadding(dp(12),dp(7),dp(12),dp(7));gravity=Gravity.CENTER;maxWidth=dp(132);maxLines=2
     }
     top.addView(jump);content.addView(top,lp())
     val track=label("CPU 实时最高频率",13,alphaOf(white,.93f))

@@ -1,7 +1,7 @@
 <resources>
     <string name="cover_title">Overview card background</string>
-    <string name="cover_wave">Waves</string>
     <string name="cover_rain">Neon Nekomata</string>
+    <string name="cover_sakura">Sakura Whitewing</string>
     <string name="cover_bloom">Moonflower Whitewing</string>
     <string name="cover_latte">Afternoon Artist</string>
     <string name="cover_frost">Ice Crystal Blue</string>
@@ -22,4 +22,18 @@
     <string name="cover_battery">Battery</string>
     <string name="cover_move">Drag to reposition. Pinch to zoom.</string>
     <string name="cover_reset">Reset framing</string>
+    <string name="cover_style">Appearance</string>
+    <string name="cover_opacity">Background opacity</string>
+    <string name="cover_opacity_hint">0% fully transparent, 100% original image</string>
+    <string name="cover_ink">Text colour</string>
+    <string name="cover_ink_hint">Choose the overview card text colour</string>
+    <string name="cover_ink_custom">Custom colour</string>
+    <string name="cover_ink_custom_hint">Enter #RRGGBB, for example #FFFFFF</string>
+    <string name="cover_ink_input">Enter a hex colour, e.g. #FFFFFF</string>
+    <string name="cover_ink_error">Invalid colour. Enter #RRGGBB.</string>
+    <string name="cover_ink_white">White</string>
+    <string name="cover_ink_black">Black</string>
+    <string name="cover_ink_gray">Dark grey</string>
+    <string name="cover_ink_navy">Navy</string>
+    <string name="cover_ink_gold">Light gold</string>
 </resources>

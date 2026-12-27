@@ -235,6 +235,17 @@ private fun MainActivity.chooseScene(packages: List<String>) {
     }
 }
 
+private fun MainActivity.openAppCap(pkg:String,label:String,current:AppCapDraft) {
+    if (!bookWriteEnabled()) return toast("模块未连接或当前不可编辑")
+    input("$label · 独立限频", "输入 CPU 百分比与 GPU 百分比，例如 70:40；留空关闭", current.encode()) { raw ->
+        val value=raw.trim()
+        if(value.isEmpty()) { mutate("关闭独立限频", "modes_del", pkg); return@input }
+        val parsed=AppCapDraft.parse(value)
+        if(!parsed.enabled || parsed.big !in 1..100 || parsed.other !in 1..100 || parsed.gpu !in 0..100) return@input toast("格式应为 超大核/其余核心:GPU，例如 70/60:40")
+        mutate("保存独立限频", "modes_set", pkg, parsed.encode())
+    }
+}
+
 private fun MainActivity.commitBookScene(scene: String, packages: List<String>) {
     val pkgs = packages.distinct().filter { it.isNotBlank() }
     if (pkgs.isEmpty()) return
@@ -334,8 +345,10 @@ private fun MainActivity.drawAppsBook() {
         ) { commitBookConfig("CAMERA_HOLD_PCT", it.toString()) }
     }
 
-    val groups=listOf("all" to "全部应用","mode" to "手动档位")+availableBookScenes().filterNot { it.first == "none" }
-    section("应用", if (appsState.loaded) "${filtered.size} / ${appsState.installed.size}" else "—")
+    val groups=listOf("all" to "全部应用","mode" to "已配置独立限频","none" to "未归类应用")+availableBookScenes().filterNot { it.first == "none" }
+    val configuredCount = filtered.count { it.entry != null }
+    val unconfiguredCount = (appsState.installed.size - configuredCount).coerceAtLeast(0)
+    section("应用", if (appsState.loaded) "已归类 $configuredCount · 未归类 $unconfiguredCount / ${appsState.installed.size}" else "—")
     card {
         row(this,"按场景筛选",b.query.ifBlank { "可搜索应用名或包名" },groups.firstOrNull{it.first==b.group}?.second.orEmpty(),if(coui)"filter" else "layers"){
             choose("筛选场景",groups.map{it.second},groups.indexOfFirst{it.first==b.group}){i->b.group=groups[i].first;b.limit=30;render()}
@@ -396,7 +409,6 @@ internal fun MainActivity.readBook() {
             val pm = packageManager
             catalogue = pm.getInstalledApplications(0).mapNotNull { app ->
                 val pkg = app.packageName
-                if (pkg !in presets) return@mapNotNull null
                 pkg to runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault(pkg)
             }
         } else {
@@ -448,7 +460,16 @@ private fun MainActivity.sceneBookItem(b: BookUi, item: BookRow<AppEntry>): Book
         if (b.multi) {
             if (!b.selected.add(pkg)) b.selected.remove(pkg)
             render()
-        } else chooseScene(listOf(pkg))
+        } else {
+            val mode = b.scenes.manual[pkg]
+            val cap = AppCapDraft.parse(mode)
+            val caption = if (mode == null) "应用场景" else "应用场景 · 已设档位"
+            choose(item.label, listOf(caption, "独立限频滑杆（CPU 簇 / GPU）", appCapLabel(cap))) { index ->
+                if (index == 0) chooseScene(listOf(pkg))
+                else if(index == 1) go("app_cap", "单应用独立限频", pkg)
+                else openAppCap(pkg, item.label, cap)
+            }
+        }
     }
 }
 

@@ -18,7 +18,7 @@ class BookIndexTest {
             ?.second?.takeIf { it.isNotBlank() } ?: pkg.substringAfterLast('.').ifBlank { pkg }
         val byPkg = entries.associateBy { it.pkg }
         val names = linkedMapOf<String, String>()
-        installed.filter { it.first in byPkg }.forEach { names[it.first] = it.second.ifBlank { label(it.first) } }
+        installed.forEach { names[it.first] = it.second.ifBlank { label(it.first) } }
         val q = query.trim().lowercase()
         return names.entries.filter { (pkg, name) ->
             q.isEmpty() || pkg.lowercase().contains(q) || name.lowercase().contains(q)
@@ -72,9 +72,9 @@ class BookIndexTest {
         assertTrue(index.apps(game, emptyList(), labels, "", "game").isEmpty())
         val updated = mapOf("x.player" to "已更新")
         assertTrue(index.apps(game, emptyList(), updated, "", "game").isEmpty())
-        assertTrue(index.apps(emptyList(), renamed, updated, "", "all").isEmpty())
+        assertTrue(index.apps(emptyList(), renamed, updated, "", "all").isNotEmpty())
         assertEquals("播放器", index.apps(null, renamed, updated, "", "all").single().label)
-        assertTrue(index.apps(emptyList(), renamed, updated, "", "all").isEmpty())
+        assertTrue(index.apps(emptyList(), renamed, updated, "", "all").isNotEmpty())
     }
 
     private class CountingList<T>(private val items: List<T>) : AbstractList<T>() {

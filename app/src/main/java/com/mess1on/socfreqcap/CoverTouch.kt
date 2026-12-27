@@ -5,8 +5,14 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.hypot
 
+private fun surfaceIn(view:View):PaperSurface? {
+    (view.background as? PaperSurface)?.let{return it}
+    if(view is android.view.ViewGroup) for(i in 0 until view.childCount) surfaceIn(view.getChildAt(i))?.let{return it}
+    return null
+}
+
 internal fun MainActivity.bindCover(view:View,paper:Paper) {
-    val surface=(view as android.view.ViewGroup).getChildAt(0).background as PaperSurface
+    val surface=surfaceIn(view) ?: return
     var frame=paper.frame ?: CoverFrame.original(paper.style)
     var x=0f;var y=0f;var span=0f
     var token:Any?=null

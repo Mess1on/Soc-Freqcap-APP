@@ -178,7 +178,7 @@ private fun MainActivity.couiHome() {
         },
     ) { modifier, text ->
         // 切换主卡壁纸或预览模式时才更换实例。采样时只更新原卡上的文字。
-        key(paper, preview, available) {
+        key(paper, preview, available, cover.textColor) {
             val hero = remember { overviewHero() }
             AndroidView(factory = { hero.frame }, modifier = modifier) {
                 if (hero.state.text != text.status) hero.state.text = text.status

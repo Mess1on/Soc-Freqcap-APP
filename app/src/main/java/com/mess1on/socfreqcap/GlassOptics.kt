@@ -7,7 +7,7 @@ import android.view.View
 import kotlin.math.min
 
 /** 背景 → 取样变换 → Backdrop 透镜 → 读字衬底 → 镜面高光。仅取应用自身给出的位图。 */
-internal class GlassOptics(private val ui:MainActivity){
+internal class GlassOptics(private val ui:MainActivity,saturation:Float=1.26f){
     private var bitmap:Bitmap?=null
     private var sampler:BitmapShader?=null
     private val matrix=Matrix()
@@ -16,7 +16,7 @@ internal class GlassOptics(private val ui:MainActivity){
     private var oldW=0f; private var oldH=0f
     private var oldBounds=RectF()
     private val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val vivid=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(1.26f)})
+    private val vivid=ColorMatrixColorFilter(ColorMatrix().apply{setSaturation(saturation)})
     private var disabled=false
     private val factor=ui.resources.displayMetrics.density
     private val edge=RectF()

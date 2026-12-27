@@ -38,6 +38,24 @@ internal fun MainActivity.drawCover() {
                 value="${(frame.zoom*100+0.5f).toInt()}%",icon="refresh",enabled=available){editor.resetFrame()}
         }
     }
+    section(getString(R.string.cover_style))
+    card {
+        if(preview!=null) slider(this,getString(R.string.cover_opacity),getString(R.string.cover_opacity_hint),
+            editor.opacity,0..100,unit="%",enabled=available){editor.setOpacity(it)}
+        val names=coverInkPresets.map{getString(it.first)}
+        row(this,getString(R.string.cover_ink),getString(R.string.cover_ink_hint),
+            value=coverColorHex(editor.textColor),icon="sun",enabled=available,link=true){
+            val at=coverInkPresets.indexOfFirst{it.second==(editor.textColor and 0xFFFFFF or 0xff000000.toInt())}
+            choose(getString(R.string.cover_ink),names,at){i->if(i in coverInkPresets.indices)editor.setTextColor(coverInkPresets[i].second)}
+        }
+        row(this,getString(R.string.cover_ink_custom),getString(R.string.cover_ink_custom_hint),
+            icon="",enabled=available,link=true){
+            input(getString(R.string.cover_ink_custom),getString(R.string.cover_ink_input),coverColorHex(editor.textColor)){text->
+                val parsed=parseCoverColor(text)
+                if(parsed==null)toast(getString(R.string.cover_ink_error)) else editor.setTextColor(parsed)
+            }
+        }
+    }
     section(getString(R.string.cover_choices))
     if(!emitCoui(InlineContent {
         key(selected,thumbs,available,accent,dark) { AndroidView(factory={coverGrid().insetCover()}) }
@@ -58,10 +76,27 @@ private fun View.insetCover()=FrameLayout(context).also { parent ->
     parent.addView(this,FrameLayout.LayoutParams(-1,-2))
 }
 
+internal val coverInkPresets = listOf(
+    R.string.cover_ink_white to 0xFFFFFFFF.toInt(),
+    R.string.cover_ink_black to 0xFF000000.toInt(),
+    R.string.cover_ink_gray to 0xFF2B2B2B.toInt(),
+    R.string.cover_ink_navy to 0xFF0B2545.toInt(),
+    R.string.cover_ink_gold to 0xFFFFD98A.toInt(),
+)
+internal fun coverColorHex(color:Int) = String.format("#%06X", color and 0xFFFFFF)
+/** Accepts #RRGGBB / RRGGBB / #AARRGGBB; returns an opaque ARGB colour or null. */
+internal fun parseCoverColor(raw:String):Int? {
+    val s=raw.trim().removePrefix("#").removePrefix("0x").removePrefix("0X")
+    if(s.length!=6 && s.length!=8)return null
+    if(!s.all{it in '0'..'9'||it in 'a'..'f'||it in 'A'..'F'})return null
+    val value=s.toLongOrNull(16) ?: return null
+    return (if(s.length==6)(0xFF000000L or value) else (value or 0xFF000000L)).toInt()
+}
+
 private fun MainActivity.coverGrid():LinearLayout {
     val grid=column()
-    val choices=Cover.entries.filter{it.image!=0 || it==Cover.WAVE}
-    val chosen=if(cover.selected==Cover.FOLLOW && legacyHero==null) Cover.WAVE else cover.selected
+    val choices=Cover.entries.filter{it.image!=0}
+    val chosen=cover.selected
     for(group in choices.chunked(3)){
         val strip=horizontal()
         grid.addView(strip,lp().apply{bottomMargin=dp(8)})
@@ -73,7 +108,7 @@ private fun MainActivity.coverGrid():LinearLayout {
                 setOnClickListener {cover.select(item)}
                 isEnabled=!cover.busy
             }
-            val image=if(item==Cover.WAVE)Tide(this) else ImageView(this).apply {
+            val image=ImageView(this).apply {
                 scaleType=ImageView.ScaleType.CENTER_CROP
                 setImageBitmap(cover.thumbs[item])
             }

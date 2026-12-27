@@ -5,18 +5,28 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class CoverTest {
-    @Test fun fiveIndependentPicturesAndWave() {
+    @Test fun sixIndependentPicturesAndNoWaveOption() {
         val art=Cover.entries.filter{it.image!=0}
-        assertEquals(5,art.size)
-        assertEquals(5,art.map{it.image}.distinct().size)
-        assertEquals(0,Cover.WAVE.image)
+        assertEquals(6,art.size)
+        assertEquals(6,art.map{it.image}.distinct().size)
+        assertFalse(Cover.entries.any { it.name == "WAVE" })
         assertEquals(0,Cover.PHOTO.image)
     }
     @Test fun restoreChoiceWithoutDisturbingExistingWallpaper() {
         for(item in Cover.entries)assertEquals(item,Cover.fromKey(item.name))
-        assertEquals(Cover.FOLLOW,Cover.fromKey(null))
-        assertEquals(Cover.FOLLOW,Cover.fromKey("unknown"))
+        assertEquals(Cover.AZURE,Cover.fromKey(null))
+        assertEquals(Cover.AZURE,Cover.fromKey("unknown"))
     }
+    @Test fun cardTextColourAcceptsPresetsAndHex() {
+        assertEquals(0xFFFFFFFF.toInt(),parseCoverColor("#FFFFFF"))
+        assertEquals(0xFF0B2545.toInt(),parseCoverColor(" 0b2545 "))
+        assertEquals(0xFF112233.toInt(),parseCoverColor("80112233"))
+        assertNull(parseCoverColor("xyz"));assertNull(parseCoverColor("#FFF"));assertNull(parseCoverColor(""))
+        assertEquals("#0B2545",coverColorHex(0xFF0B2545.toInt()))
+        assertTrue(colorLuminance(0xFFFFFFFF.toInt())>=158)
+        assertTrue(colorLuminance(0xFF000000.toInt())<158)
+    }
+
     @Test fun cardAndAppearanceBothReturnToSource() {
         for(root in listOf("home","about")) {
             val nav=Navigation()

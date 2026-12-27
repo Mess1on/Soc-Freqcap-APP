@@ -14,7 +14,10 @@ internal class StableScroll(private val ui: MainActivity) : ScrollView(ui) {
         isFillViewport = true
         clipToPadding = false
         overScrollMode = View.OVER_SCROLL_NEVER
-        setOnScrollChangeListener { _, _, _, _, _ -> ui.dock.changed() }
+        setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            ui.dock.changed()
+            if (ui.glassScroll.value != scrollY) ui.glassScroll.value = scrollY
+        }
     }
 
     fun restoreAtLayout(y: Int) {

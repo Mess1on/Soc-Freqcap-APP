@@ -20,7 +20,7 @@ internal data class PaperStyle(
     val focusY: Int = 50
 ) {
     init {
-        require(visible in 10..100 && blur in 0..24 && cards in 78..100)
+        require(visible in 0..100 && blur in 0..24 && cards in 78..100)
         require(focusX in 0..100 && focusY in 0..100)
     }
     fun write(out: DataOutput) = with(out) {

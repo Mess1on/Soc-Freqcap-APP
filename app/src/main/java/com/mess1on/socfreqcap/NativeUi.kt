@@ -105,8 +105,8 @@ internal fun MainActivity.section(title:String,note:String=""){
 internal class LiquidGroup(ui: MainActivity) : LinearLayout(ui) {
     private val spec = ui.style
     private val density = resources.displayMetrics.density
-    private val radius = 24f * density
-    private val stroke = (.85f * density).coerceAtLeast(1f)
+    private val radius = 20f * density
+    private val stroke = (.5f * density).coerceAtLeast(1f)
     private val bounds = RectF()
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -114,16 +114,12 @@ internal class LiquidGroup(ui: MainActivity) : LinearLayout(ui) {
     }
     private val light = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = density
+        strokeWidth = density*.5f
     }
-
     init {
         orientation = VERTICAL
-        val tint = ui.cardTint
-        background = if (!spec.refraction || ui.pagePaper != null) ui.round(tint, 24) else
-            GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(
-                tint, alphaOf(tint, if (spec.dark) .68f else .58f),
-            )).apply { cornerRadius = radius }
+        val surface = ui.cardTint
+        background = ui.round(surface, 20)
         clipToOutline = true
         setPadding(0, ui.dp(3), 0, ui.dp(3))
         elevation = if (spec.dark) 3f * density else 2f * density
@@ -155,11 +151,20 @@ internal class LiquidGroup(ui: MainActivity) : LinearLayout(ui) {
     }
 }
 
+internal fun MainActivity.glassCardsEnabled() = glass && style.refraction &&
+    prefs.getBoolean("fullGlassCards", false) && Build.VERSION.SDK_INT >= 33 && !isLowRam()
+
 internal fun MainActivity.card(block:LinearLayout.()->Unit){
     if(couiHost?.group(block)==true)return
-    val box=LiquidGroup(this).apply(block)
     // 允许系统阴影延伸到页面留白；分组自身仍按圆角裁切子内容。
     page.clipChildren=false
+    if (glassCardsEnabled()) {
+        val inner=column().apply(block)
+        inner.setPadding(0,dp(5),0,dp(5))
+        page.addView(glassCardHost(inner),lp().apply{bottomMargin=dp(10)})
+        return
+    }
+    val box=LiquidGroup(this).apply(block)
     page.addView(box,lp().apply{bottomMargin=dp(10)})
 }
 internal fun MainActivity.note(text:String){

@@ -6,15 +6,20 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Bundle
 
 internal enum class Cover(val title:Int, val image:Int=0) {
-    WAVE(R.string.cover_wave), RAIN(R.string.cover_rain,R.drawable.cover_rain),
+    RAIN(R.string.cover_rain,R.drawable.cover_rain),
+    SAKURA(R.string.cover_sakura,R.drawable.cover_sakura),
     BLOOM(R.string.cover_bloom,R.drawable.cover_bloom), LATTE(R.string.cover_latte,R.drawable.cover_latte),
     FROST(R.string.cover_frost,R.drawable.cover_frost), AZURE(R.string.cover_azure,R.drawable.cover_azure),
     PHOTO(R.string.cover_photo), FOLLOW(R.string.cover_follow);
     companion object {
-        fun fromKey(key:String?)=entries.firstOrNull{it.name==key} ?: FOLLOW
+        fun fromKey(key:String?)=when(key) {
+            null, "WAVE" -> AZURE
+            else -> entries.firstOrNull{it.name==key} ?: AZURE
+        }
     }
 }
 
@@ -31,13 +36,19 @@ internal class CoverEditor(private val ui: MainActivity) {
     var draft:Paper?=null; private set
     var selected=current; private set
     var thumbs=emptyMap<Cover,Bitmap>(); private set
+    private var savedOpacity=prefs.getInt(KEY_ALPHA,100).coerceIn(0,100)
+    private var savedTextColor=prefs.getInt(KEY_INK,Color.WHITE) or 0xff000000.toInt()
+    var opacity=savedOpacity; private set
+    var textColor=savedTextColor; private set
     val followsWallpaper get()=current==Cover.FOLLOW
     private fun frameKey(item:Cover) = "$KEY.frame.${item.name}"
     private fun restored(item:Cover,p:Paper) = p.copy(frame=CoverFrame.decode(prefs.getString(frameKey(item),null)) ?: CoverFrame.original(p.style))
-    val changed get()=selected!=current || draft!=saved
-    val preview get()=if(selected==Cover.FOLLOW)ui.legacyHero else draft
+    /** 透明度保存在独立偏好里，不重写照片或整页壁纸。 */
+    fun styled(p:Paper?):Paper? = p?.let { if (it.style.visible == opacity) it else it.copy(style = it.style.copy(visible = opacity)) }
+    val changed get()=selected!=current || draft!=saved || opacity!=savedOpacity || textColor!=savedTextColor
+    val preview get()=styled(if(selected==Cover.FOLLOW)ui.legacyHero else draft)
     private val editing get()=ui.route=="cover"
-    fun label()=ui.getString(if(followsWallpaper && ui.legacyHero==null) Cover.WAVE.title else current.title)
+    fun label()=ui.getString(current.title)
     fun saveInstance(out:Bundle){out.putBoolean("cover.pick",picking)}
     fun open(){ui.go("cover",ui.getString(R.string.cover_title))}
     fun followWallpaper(){
@@ -49,7 +60,7 @@ internal class CoverEditor(private val ui: MainActivity) {
         context.resources,item.image,BitmapFactory.Options().apply {inScaled=false;inSampleSize=sample}))
     private fun picture(bitmap:Bitmap)=Paper(bitmap,bitmap,PaperStyle(PaperTarget.HERO,visible=100))
     private fun load(item:Cover):Paper? = when(item){
-        Cover.WAVE,Cover.FOLLOW -> null
+        Cover.FOLLOW -> null
         Cover.PHOTO -> restored(item,checkNotNull(PaperStore.load(context,lowRam,cover=true)))
         else -> restored(item,picture(decode(item,if(lowRam)2 else 1)))
     }
@@ -72,11 +83,11 @@ internal class CoverEditor(private val ui: MainActivity) {
     fun restore(wasPicking:Boolean){
         picking=wasPicking
         val item=current
-        if(item==Cover.WAVE || item==Cover.FOLLOW)return
+        if(item==Cover.FOLLOW)return
         work({load(item)}){ saved=it;draft=it;ui.render() }
     }
     fun enter(){
-        selected=current;draft=saved
+        selected=current;draft=saved;opacity=savedOpacity;textColor=savedTextColor
         if(thumbs.isNotEmpty())return
         PaperStore.worker.execute {
             val images=Cover.entries.filter{it.image!=0}.mapNotNull { item->
@@ -120,6 +131,18 @@ internal class CoverEditor(private val ui: MainActivity) {
         draft=source.copy(frame=frame)
         ui.render()
     }
+    fun setOpacity(value:Int){
+        if(!editing || busy)return
+        val next=value.coerceIn(0,100)
+        if(next==opacity)return
+        opacity=next;ui.render()
+    }
+    fun setTextColor(color:Int){
+        if(!editing || busy)return
+        val next=color or 0xff000000.toInt()
+        if(next==textColor)return
+        textColor=next;ui.render()
+    }
     fun resetFrame(){ draft?.let { crop(it,CoverFrame()) } }
     fun apply(){
         if(!editing || busy || !changed)return
@@ -128,8 +151,9 @@ internal class CoverEditor(private val ui: MainActivity) {
         fun finish(){
             prefs.edit().putString(KEY,item.name).also { edit ->
                 if(next!=null)edit.putString(frameKey(item),(next.frame ?: CoverFrame.original(next.style)).encode())
+                edit.putInt(KEY_ALPHA,opacity);edit.putInt(KEY_INK,textColor)
             }.apply()
-            saved=next
+            saved=next;savedOpacity=opacity;savedTextColor=textColor
             if(item!=Cover.PHOTO) PaperStore.worker.execute {runCatching{PaperStore.save(context,null,cover=true)}}
             ui.back();ui.toast(ui.getString(R.string.cover_applied))
         }
@@ -142,9 +166,9 @@ internal class CoverEditor(private val ui: MainActivity) {
         if(busy)return true
         if(!changed)return false
         ui.ask(ui.getString(R.string.cover_discard),ui.getString(R.string.cover_keep),ui.getString(R.string.cover_drop)){
-            selected=current;draft=saved;ui.back()
+            selected=current;draft=saved;opacity=savedOpacity;textColor=savedTextColor;ui.back()
         }
         return true
     }
-    companion object {const val PICK=4812;private const val KEY="overview.cover.v1"}
+    companion object {const val PICK=4812;private const val KEY="overview.cover.v1";private const val KEY_ALPHA="overview.cover.alpha";private const val KEY_INK="overview.cover.ink"}
 }

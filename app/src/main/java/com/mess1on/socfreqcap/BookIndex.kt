@@ -99,11 +99,12 @@ internal class BookIndex<E : Any>(
         val filter = appsFilter ?: run {
             val names = HashMap<String, String>()
             for ((pkg, name) in installed) {
-                if (localOnly || pkg in scenes) names[pkg] = name.ifBlank { label(pkg) }
+                // 模块在线时也展示未归类应用，已归类项在排序中优先。
+                names[pkg] = name.ifBlank { label(pkg) }
             }
             val rows = buildList<BookRow<E>>(names.size) {
                 for ((pkg, name) in names) add(BookRow(pkg, name, scenes[pkg]))
-                sortWith(compareBy({ it.entry == null }, { it.labelKey }, { it.pkg }))
+                sortWith(compareBy({ row: BookRow<E> -> row.entry == null }, { row: BookRow<E> -> if (row.entry != null) 1 else 2 }, { row: BookRow<E> -> row.labelKey }, { row: BookRow<E> -> row.pkg }))
             }
             BookFilter(rows).also { appsFilter = it }
         }

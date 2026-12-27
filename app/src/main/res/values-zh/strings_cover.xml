@@ -1,7 +1,7 @@
 <resources>
     <string name="cover_title">概览卡片背景</string>
-    <string name="cover_wave">默认波纹</string>
     <string name="cover_rain">霓虹猫姬</string>
+    <string name="cover_sakura">樱花白羽</string>
     <string name="cover_bloom">月花白羽</string>
     <string name="cover_latte">午后画师</string>
     <string name="cover_frost">冰晶蓝眸</string>
@@ -22,4 +22,18 @@
     <string name="cover_battery">电量</string>
     <string name="cover_move">单指拖动图片，双指捏合缩放</string>
     <string name="cover_reset">重置取景</string>
+    <string name="cover_style">外观</string>
+    <string name="cover_opacity">背景透明度</string>
+    <string name="cover_opacity_hint">0% 完全透明，100% 显示原图</string>
+    <string name="cover_ink">字体颜色</string>
+    <string name="cover_ink_hint">选择概览主卡的文字颜色</string>
+    <string name="cover_ink_custom">自定义颜色</string>
+    <string name="cover_ink_custom_hint">输入 #RRGGBB，例如 #FFFFFF</string>
+    <string name="cover_ink_input">输入十六进制颜色，如 #FFFFFF</string>
+    <string name="cover_ink_error">颜色格式无效，请输入 #RRGGBB</string>
+    <string name="cover_ink_white">白色</string>
+    <string name="cover_ink_black">黑色</string>
+    <string name="cover_ink_gray">深灰</string>
+    <string name="cover_ink_navy">深蓝</string>
+    <string name="cover_ink_gold">浅金</string>
 </resources>

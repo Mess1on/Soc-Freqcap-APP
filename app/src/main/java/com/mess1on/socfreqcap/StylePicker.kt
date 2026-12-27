@@ -10,8 +10,8 @@ internal fun MainActivity.stylePicker() {
             }
         }
         val lowRam = isLowRam()
-        toggle(this, "液态玻璃", if (lowRam) "低内存设备已使用实色底栏" else "滚动时折射底栏下方的内容", glass, !lowRam) {
-            prefs.edit().putBoolean("glass", it).apply()
+        toggle(this, "全液态玻璃卡片", if (lowRam) "低内存设备不启用卡片折射" else "为页面卡片启用透明、折射、高光和柔和阴影", prefs.getBoolean("fullGlassCards", false), !lowRam) {
+            prefs.edit().putBoolean("fullGlassCards", it).apply()
             redress()
         }
     }

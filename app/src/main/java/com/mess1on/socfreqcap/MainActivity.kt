@@ -3,6 +3,7 @@
 package com.mess1on.socfreqcap
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.activity.addCallback
 import android.app.AlertDialog
 import android.app.Dialog
@@ -234,6 +235,17 @@ internal class MainActivity:ComponentActivity(){
         val host=couiHost
         if(host!=null)host.notifyUser(s) else Toast.makeText(this,s,Toast.LENGTH_SHORT).show()
     }
+    /** 供全液态玻璃卡片订阅的滚动位置：滚动时重新采样背景。 */
+    val glassScroll = androidx.compose.runtime.mutableStateOf(0)
+    private var glassImageSource: android.graphics.Bitmap? = null
+    private var glassImageValue: androidx.compose.ui.graphics.ImageBitmap? = null
+    fun glassImage(source: android.graphics.Bitmap): androidx.compose.ui.graphics.ImageBitmap {
+        if (glassImageSource !== source || glassImageValue == null) {
+            glassImageSource = source
+            glassImageValue = source.asImageBitmap()
+        }
+        return glassImageValue!!
+    }
     fun applyPaper(){
         if(coui){render();return}
         container.background=pagePaper?.let{PaperSurface(it,bg)} ?: android.graphics.drawable.ColorDrawable(bg)
@@ -248,7 +260,7 @@ internal class MainActivity:ComponentActivity(){
 
     private fun prepareTheme(){
         dark=when(prefs.getString("scheme","auto")){"light"->false;"dark"->true;else->resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES}
-        style=StyleSpec.load(prefs.getString("uiStyle",null),dark,prefs.getInt("color",0),prefs.getBoolean("glass",true),isLowRam())
+        style=StyleSpec.load(prefs.getString("uiStyle",null),dark,prefs.getInt("color",0),true,isLowRam())
         glass=style.refraction;accent=style.tint;syncMotion()
     }
     fun chooseStyle(next:String){
@@ -431,9 +443,10 @@ internal class MainActivity:ComponentActivity(){
         drawRoute()
         scroll.restoreAtLayout(y)
         if(animate && motion){
+            // 只保留横向入场位移，不对整页做透明度动画：页面重建后的卡片阴影在首帧就完整，不会从无阴影淡入。
+            page.alpha=1f
             page.translationX=level.entrance(primary,direction)*resources.displayMetrics.density
-            page.alpha=FlowMotion.startAlpha(level,motion,true)
-            page.animate().translationX(0f).alpha(1f).setDuration(level.bodyMs)
+            page.animate().translationX(0f).setDuration(level.bodyMs)
                 .setInterpolator(android.view.animation.PathInterpolator(.22f,.08f,.19f,1f)).start()
         }
     }
@@ -484,6 +497,7 @@ internal class MainActivity:ComponentActivity(){
             "access","theme","wallpaper","logs","about","manage","support"->drawSettings(destination)
             "monitor","energy","readback"->drawMonitor()
             "ai","quota"->drawStudio()
+            "app_cap" -> drawAppCapPage(args)
             else->if(route.startsWith("ai_"))drawStudio() else drawPolicy()
         }
     }

@@ -19,7 +19,8 @@ class PaperRulesTest {
     @Test fun styleLimitsAndSerialization(){
         val a=PaperStyle(PaperTarget.BOTH,61,12,90,33,74);val bytes=ByteArrayOutputStream();val o=java.io.DataOutputStream(bytes);a.write(o)
         assertEquals(a,PaperStyle.read(java.io.DataInputStream(bytes.toByteArray().inputStream())))
-        assertTrue(runCatching{PaperStyle(visible=9)}.isFailure);assertTrue(runCatching{PaperStyle(cards=77)}.isFailure)
+        assertTrue(runCatching{PaperStyle(visible=-1)}.isFailure);assertTrue(runCatching{PaperStyle(cards=77)}.isFailure)
+        assertEquals(0,PaperStyle(visible=0,blur=0,cards=78).visible)
     }
     @Test fun shortInputIsRejected(){
         val p=ByteArrayOutputStream();java.io.DataOutputStream(p).writeInt(0x534F4301)
