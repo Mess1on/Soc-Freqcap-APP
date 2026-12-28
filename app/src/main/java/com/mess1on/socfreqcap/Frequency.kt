@@ -165,6 +165,7 @@ private fun allowedSceneValue(key: String, value: String): Boolean =
 
 /** Only manual edits may extend the old import allowlist. Never accept key prefixes. */
 internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean {
+    if (key == "DEEP_SLEEP_FREQ") return running() && downOnlyCpu() && get("standby_enabled") in setOf("0", "1") && value.inRange(0..1)
     if (key == "CHG_UNCAP") return r4("r4_charge") && value.inRange(0..1)
     if (key == "FAS_ENABLED") return value.inRange(0..1)
     if (key.isSceneKey()) return get("r4_scene") == "1" && allowedSceneValue(key, value)
@@ -197,7 +198,7 @@ internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean
 internal fun Fields.restrictedSaveAllowed(config: Fields, changes: Fields): Boolean {
     if (!changes.all { (k, v) -> k in config && restrictedConfigAllowed(k, v) }) return false
     val fas = changes.keys.any { it == "FAS_ENABLED" || it in fasDefaults }
-    val extended = changes.any { (k, v) -> k != "CHG_UNCAP" && !restrictedImportAllowed(k, v) }
+    val extended = changes.any { (k, v) -> k != "CHG_UNCAP" && k != "DEEP_SLEEP_FREQ" && !restrictedImportAllowed(k, v) }
     val sceneOnly = changes.isNotEmpty() && changes.keys.all { it.isSceneKey() } && get("r4_scene") == "1"
     if ((extended && !sceneOnly) || fas) {
         if (config["STRATEGY"] != "cap" || "STRATEGY" in changes || get("strat") == "1") return false

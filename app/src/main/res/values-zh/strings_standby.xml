@@ -1,0 +1,8 @@
+<resources>
+    <string name="standby_title">深睡 SoC 降频（Standby）</string>
+    <string name="standby_hint">默认关闭。进入深度空闲后额外降低一档上限，亮屏时撤回。</string>
+    <string name="standby_active">正在降低深睡频率上限</string>
+    <string name="standby_wait">需要开启深睡和熄屏保持封顶。关闭任一项后不再追加降频。</string>
+    <string name="standby_external">其他工具正在管理休眠，请保持关闭。</string>
+    <string name="standby_advice">只用本模块限频和系统 Doze 时可试开。请用一晚测试消息、闹钟、媒体、导航和亮屏恢复。使用墓碑、冻结、冰箱、NoActive、其他休眠工具、Scene 调频或其他 CPU/GPU、cpuset 控制器时，必须关闭 Standby。不确定时也请关闭。其他工具管理 Doze 时，上方深睡开关也必须关闭。</string>
+</resources>

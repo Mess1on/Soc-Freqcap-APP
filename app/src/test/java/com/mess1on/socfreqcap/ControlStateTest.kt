@@ -8,6 +8,21 @@ class ControlStateTest {
     private val live = fields("alive=1\npid=1234\nsf_options=1\ncap_only=1\ncpu_downonly=1\nstrat=0\ncpu_control=downonly\nhandoff_pending=0\nstate=normal\nscreen=on\nr4_kernel=1\nr4_cpuset=1\nr4_threads=1\nr4_offline=1\nr4_boost=1\nr4_min=1\nr4_limiter=1")
     private val gap = live + fields("cpu_control=pending\nstate=unknown\nreason=focus_wait\nscreen=unknown")
     private val conf = fields("STRATEGY=cap\nKERNEL_TUNE=2\nKT_CPUSET=0\nBIG_OFFLINE=0\nTHREAD_ALLOC=0")
+    @Test fun standbyIsManualOnlyForBothStrategies() {
+        val key = "DEEP_SLEEP_FREQ"
+        for ((id, strategy) in listOf("0" to "cap", "1" to "smart")) {
+            val cfg = mapOf("STRATEGY" to strategy, key to "0")
+            val st = live + fields("standby_enabled=0\nstrat=$id")
+            for (v in listOf("0", "1")) {
+                assertTrue(st.restrictedSaveAllowed(cfg, mapOf(key to v)))
+                assertFalse(st.restrictedImportAllowed(key, v))
+            }
+            assertFalse(live.restrictedSaveAllowed(cfg, mapOf(key to "1")))
+            assertFalse(st.restrictedSaveAllowed(cfg, mapOf(key to "01")))
+            assertFalse((st + ("paused" to "1")).restrictedSaveAllowed(cfg, mapOf(key to "1")))
+        }
+    }
+
     @Test fun chargeReleaseIsGlobalAndRequiresCapableDaemon() {
         assertTrue("global".isControlPage())
         val toggle=mapOf("CHG_UNCAP" to "0")

@@ -1,0 +1,8 @@
+<resources>
+    <string name="standby_title">Standby SoC limits</string>
+    <string name="standby_hint">Off by default. Lower existing limits one step in deep idle and release them when the screen wakes.</string>
+    <string name="standby_active">Extra deep idle limits are active</string>
+    <string name="standby_wait">Requires deep sleep and screen-off caps. Disabling either suspends extra limits.</string>
+    <string name="standby_external">Another tool manages idle. Leave this off.</string>
+    <string name="standby_advice">Try only with system Doze and this module as your sole frequency controller. Test messages, alarms, media, navigation and wake-up overnight. Keep Standby off with app freezers, NoActive, other sleep tools, Scene tuning or other CPU, GPU or cpuset controllers. If unsure, leave it off. If another tool manages Doze, turn off deep sleep above as well.</string>
+</resources>
