@@ -31,6 +31,7 @@ private fun MainActivity.bookUi(): BookUi {
     if (old != null && old.session === link && old.preview == demo) return old
     if (!demo) {
         appsState.entries = emptyList()
+        appsState.appModes = emptyMap()
         appsState.whitelist = emptyList()
         appsState.installed = emptyList()
         appsState.loaded = false
@@ -237,12 +238,13 @@ private fun MainActivity.chooseScene(packages: List<String>) {
 
 private fun MainActivity.openAppCap(pkg:String,label:String,current:AppCapDraft) {
     if (!bookWriteEnabled()) return toast("模块未连接或当前不可编辑")
-    input("$label · 独立限频", "输入 CPU 百分比与 GPU 百分比，例如 70:40；留空关闭", current.encode()) { raw ->
+    input("$label · 独立限频", "格式：超大核/其余核心:GPU；0 表示跟随全局；留空关闭", current.encode()) { raw ->
         val value=raw.trim()
         if(value.isEmpty()) { mutate("关闭独立限频", "modes_del", pkg); return@input }
-        val parsed=AppCapDraft.parse(value)
-        if(!parsed.enabled || parsed.big !in 1..100 || parsed.other !in 1..100 || parsed.gpu !in 0..100) return@input toast("格式应为 超大核/其余核心:GPU，例如 70/60:40")
-        mutate("保存独立限频", "modes_set", pkg, parsed.encode())
+        val parsed=AppCapDraft.parseStrict(value)
+            ?: return@input toast("格式应为 超大核/其余核心:GPU，例如 70/60:40；数值必须是 0–100 的整数")
+        if (parsed.encode().isEmpty()) mutate("关闭独立限频", "modes_del", pkg)
+        else mutate("保存独立限频", "modes_set", pkg, parsed.encode())
     }
 }
 
@@ -392,7 +394,7 @@ private fun MainActivity.drawAppsBook() {
 
 internal fun MainActivity.readBook() {
     val target = route
-    if (target !in listOf("apps", "sleep", "white") || !ready || demo || busy) return
+    if (target !in listOf("apps", "app_cap", "sleep", "white") || !ready || demo || busy) return
     val b = bookUi()
     b.fresh = ""
     var snapshot = SceneSnapshot()
@@ -401,15 +403,16 @@ internal fun MainActivity.readBook() {
     var white = emptyList<String>()
     var builtin: Fields = emptyMap()
     val labels = b.labels.toMutableMap()
-    fetch("正在读取${if (target == "apps") "应用场景" else "深睡状态"}", {
-        if (target == "apps") {
+    fetch("正在读取${if (target == "apps" || target == "app_cap") "应用场景" else "深睡状态"}", {
+        if (target == "apps" || target == "app_cap") {
             snapshot = sceneSnapshot()
-            // Keep the module snapshot intact for edits. Only resolve names for local matches.
-            val presets = snapshot.entries.mapTo(hashSetOf()) { it.pkg }
-            val pm = packageManager
-            catalogue = pm.getInstalledApplications(0).mapNotNull { app ->
-                val pkg = app.packageName
-                pkg to runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault(pkg)
+            if (target == "apps") {
+                // Keep the module snapshot intact for edits. Only resolve names for local matches.
+                val pm = packageManager
+                catalogue = pm.getInstalledApplications(0).mapNotNull { app ->
+                    val pkg = app.packageName
+                    pkg to runCatching { pm.getApplicationLabel(app).toString() }.getOrDefault(pkg)
+                }
             }
         } else {
             val raw = api("ds_get")
@@ -434,13 +437,16 @@ internal fun MainActivity.readBook() {
         ""
     }) {
         if (route != target || !ready || b !== bookUi()) return@fetch
-        if (target == "apps") {
+        if (target == "apps" || target == "app_cap") {
             b.scenes = snapshot
-            if (appsState.entries != snapshot.entries) b.selected.clear()
-            b.selected.retainAll(catalogue.mapTo(hashSetOf()) { it.first })
-            appsState.installed = catalogue
-            appsState.entries = snapshot.entries
-            appsState.loaded = true
+            appsState.appModes = snapshot.manual
+            if (target == "apps") {
+                if (appsState.entries != snapshot.entries) b.selected.clear()
+                b.selected.retainAll(catalogue.mapTo(hashSetOf()) { it.first })
+                appsState.installed = catalogue
+                appsState.entries = snapshot.entries
+                appsState.loaded = true
+            }
         } else {
             b.ds = ds
             appsState.whitelist = white

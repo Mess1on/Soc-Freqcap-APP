@@ -24,6 +24,7 @@ internal data class AppEntry(val pkg:String,val mode:String,val source:String=""
 internal class AppBook {
     var entries:List<AppEntry> = emptyList()
     var installed:List<Pair<String,String>> = emptyList()
+    var appModes:Fields = emptyMap()
     var whitelist:List<String> = emptyList()
     var loaded=false
 }
@@ -403,7 +404,7 @@ internal class MainActivity:ComponentActivity(){
         when(route){
             "threads" -> if (!policyData.manager.loaded && pWritable) loadThreadManager()
             "fas" -> scanGames()
-            "apps","sleep","white"->if(ready)readBook()
+            "apps","sleep","white","app_cap"->if(ready)readBook()
             "logs"->if(ready && !busy)readLogs()
             "home","monitor"->poll()
             "quota","ai"->if(ready)queryGuestQuota()
@@ -528,7 +529,7 @@ internal class MainActivity:ComponentActivity(){
             runOnUiThread{
                 if(isDestroyed||isFinishing)return@runOnUiThread
                 showBusy(null)
-                if(e!=epoch){render();if(ready&&route in listOf("apps","sleep","white"))readBook();return@runOnUiThread}
+                if(e!=epoch){render();if(ready&&route in listOf("apps","app_cap","sleep","white"))readBook();return@runOnUiThread}
                 result.fold(onSuccess={out->runCatching{done(out)}.onFailure{toast(it.message?:"内容无法解析");render()}},onFailure={currentError=it.message?:"操作失败";toast(currentError);render()})
             }
         }
@@ -569,7 +570,7 @@ internal class MainActivity:ComponentActivity(){
             runOnUiThread{
                 if(isDestroyed||isFinishing)return@runOnUiThread
                 showBusy(null);demo=false;appsState.loaded=false;installed=emptyList()
-                appsState.entries=emptyList();appsState.whitelist=emptyList();appsState.installed=emptyList();logs="";undo=null
+                appsState.entries=emptyList();appsState.appModes=emptyMap();appsState.whitelist=emptyList();appsState.installed=emptyList();logs="";undo=null
                 r.fold(onSuccess={link=it.first;conf=it.second;status=it.third;connected=true;currentError="";prefs.edit().putBoolean("connect",true).apply()},onFailure={connected=false;link=ModuleBackend.Connection();conf=emptyMap();status=emptyMap();currentError=it.message?:"未连接"})
                 if(ready && status.running() && (restrictedCpu || status.hasCompleteCoreSample()))recordCores(status)
                 render()
@@ -577,7 +578,7 @@ internal class MainActivity:ComponentActivity(){
                     "threads" -> if (!policyData.manager.loaded) loadThreadManager()
                     "fas" -> scanGames()
                     "tuning" -> poll()
-                    "apps","sleep","white"->readBook()
+                    "apps","app_cap","sleep","white"->readBook()
                     "home","monitor"->if(status.running() && !restrictedCpu && !status.hasCompleteCoreSample())poll()
                     "logs"->readLogs()
                     "ai","quota"->queryGuestQuota()
@@ -633,7 +634,7 @@ internal class MainActivity:ComponentActivity(){
                     currentError="刷新失败，请重新连接";toast(currentError)
                 })
                 render()
-                if(ready && e!=epoch && route in listOf("apps","white","sleep"))readBook()
+                if(ready && e!=epoch && route in listOf("apps","app_cap","white","sleep"))readBook()
             }
         }
     }
@@ -788,7 +789,7 @@ internal class MainActivity:ComponentActivity(){
                     if(restrictedCpu) { if (!shown.r4FasTuning(base)) keys.remove("FAS_OBSERVE") }
                     else if(keys.any{k->k.startsWith("CPU_PCT_") || k=="GPU_PCT"}) keys.add("PERF_STRENGTH")
                     undo=if(keys.isNotEmpty() && keys.all{k->!base[k].isNullOrBlank() && !conf[k].isNullOrBlank()}) base.filterKeys{k->k in keys} to conf.filterKeys{k->k in keys} else null
-                    if(e==epoch)after?.invoke();toast("$label · 已提交");render();if(ready&&route in listOf("apps","white","sleep"))readBook()},onFailure={currentError=it.message?:"写入未确认";toast(currentError);connect()})
+                    if(e==epoch)after?.invoke();toast("$label · 已提交");render();if(ready&&route in listOf("apps","app_cap","white","sleep"))readBook()},onFailure={currentError=it.message?:"写入未确认";toast(currentError);connect()})
             }
         }
     }
@@ -833,7 +834,7 @@ internal class MainActivity:ComponentActivity(){
     fun resetPreview(){
         if(busy)return
         epoch++;prefs.edit().putBoolean("connect",false).apply();link=ModuleBackend.Connection();connected=false;currentError=""
-        installed=emptyList();appsState.loaded=false;appsState.entries=emptyList();appsState.installed=emptyList();appsState.whitelist=emptyList()
+        installed=emptyList();appsState.loaded=false;appsState.entries=emptyList();appsState.appModes=emptyMap();appsState.installed=emptyList();appsState.whitelist=emptyList()
         logs="";undo=null;demoSample();tab(0);render(false)
     }
     val verbs=setOf("status","conf_get","conf_sync","conf_export","conf_import_many","conf_set_many","about","cores",
