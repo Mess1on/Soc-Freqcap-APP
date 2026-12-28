@@ -1,0 +1,26 @@
+<resources>
+    <string name="fas_auto">Detect game cadence automatically. Adjust CPU limits one step at a time and release them on frame drops.</string>
+    <string name="fas_observer">Observe presented frames without changing clocks or thread placement.</string>
+    <string name="fas_priority">FAS takes priority for the current game. Its thread rules resume after limits are released.</string>
+    <string name="fas_thread_yield">FAS has priority. Thread placement is paused for the current game.</string>
+    <string name="fas_cadence">Checking cadence</string>
+    <string name="fas_threads">Insufficient thread samples</string>
+    <string name="fas_affinity">Restoring thread placement</string>
+    <string name="fas_queue">Critical threads busy</string>
+    <string name="fas_guard">Thermal, power or sample check failed</string>
+    <string name="fas_no_room">No safe lower step</string>
+    <string name="fas_debt">Frame budget exceeded</string>
+    <string name="fas_external">Limit ownership or readback changed</string>
+    <string name="fas_tuning_invalid">Check advanced settings</string>
+    <string name="fas_stale">Discontinuous frame data</string>
+    <string name="fas_previous">Previous game</string>
+    <string name="fas_average">Average frame rate</string>
+    <string name="fas_confirmed">Confirmed limit in session</string>
+    <string name="fas_yes">Yes</string>
+    <string name="fas_unconfirmed">Unconfirmed</string>
+    <string name="fas_margin">Frame rate margin</string>
+    <string name="fas_margin_hint">Allow %1$.1f FPS at 60 FPS. Scales with detected cadence.</string>
+    <string name="fas_trim">Target frame rate trim</string>
+    <string name="fas_trim_hint">Positive values tighten the target; negative values relax it. Does not change display refresh rate.</string>
+    <string name="fas_correct_hint">Release early on short-term frame drops. Severe stalls and full-window checks always apply.</string>
+</resources>

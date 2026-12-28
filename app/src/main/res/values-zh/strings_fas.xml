@@ -1,0 +1,26 @@
+<resources>
+    <string name="fas_auto">开启后自动识别名单游戏的帧档，按负载逐档调整 CPU 上限。掉帧时撤回。</string>
+    <string name="fas_observer">仅观察呈现帧，不改频率或线程分配。</string>
+    <string name="fas_priority">FAS 优先于当前游戏的线程分配。退出调频并确认恢复后，原线程规则继续生效。</string>
+    <string name="fas_thread_yield">当前游戏由 FAS 优先管理，已暂停该游戏的线程分配。</string>
+    <string name="fas_cadence">核对呈现节奏</string>
+    <string name="fas_threads">线程采样不足</string>
+    <string name="fas_affinity">等待线程恢复</string>
+    <string name="fas_queue">关键线程繁忙</string>
+    <string name="fas_guard">温度、供电或采样未通过</string>
+    <string name="fas_no_room">没有安全的降频空间</string>
+    <string name="fas_debt">帧时间超出预算</string>
+    <string name="fas_external">频率归属或回读异常</string>
+    <string name="fas_tuning_invalid">请检查高级调节参数</string>
+    <string name="fas_stale">呈现帧不连续</string>
+    <string name="fas_previous">上次游戏</string>
+    <string name="fas_average">平均帧率</string>
+    <string name="fas_confirmed">曾确认调频</string>
+    <string name="fas_yes">是</string>
+    <string name="fas_unconfirmed">未确认</string>
+    <string name="fas_margin">帧率余量偏移</string>
+    <string name="fas_margin_hint">60 帧档放宽 %1$.1f FPS，其他帧档等比例换算</string>
+    <string name="fas_trim">目标帧率微调</string>
+    <string name="fas_trim_hint">正值收紧保护线，负值放宽；不改变屏幕刷新率</string>
+    <string name="fas_correct_hint">短窗掉帧时提前撤回；关闭后仍保留严重卡顿与完整窗口保护。</string>
+</resources>

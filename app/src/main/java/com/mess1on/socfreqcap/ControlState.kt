@@ -28,7 +28,8 @@ internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
             "ta_active", "ta_candidates", "ta_pending", "ta_maint", "ta_io", "ta_render", "ta_work", "fas_exclusive")
         "cfg_freq" -> listOf("r4_min_state", "r4_offline_state", "gbo", "gbo_detail")
         "limiter" -> listOf("lim", "lmwhy", "lmsrc")
-        "fas" -> listOf("fas_state", "fas_effective", "fas_pending")
+        "fas" -> listOf("fas_state", "fas_reason", "fas_effective", "fas_pending", "fas_policy", "fas_actual",
+            "fas_fps", "fas_last_pkg", "fas_last_avg", "fas_last_low", "fas_last_applied")
         else -> return false
     }
     return keys.any { this[it] != next[it] }

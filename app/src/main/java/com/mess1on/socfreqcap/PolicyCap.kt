@@ -208,6 +208,8 @@ internal fun MainActivity.threadPage() {
                 status.threadSwitchChange(conf, key, !checked) != null
             toggle(this, getString(if (game) R.string.tr_game else R.string.tr_daily),
                 getString(when {
+                    game && status["fas_exclusive"] == "1" -> R.string.fas_thread_yield
+                    game && status.r4Fas() -> R.string.fas_priority
                     status.threadBinding -> if (game) R.string.bind_game else R.string.bind_daily
                     game -> R.string.tm_game_hint
                     else -> R.string.tm_daily_hint
