@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 package com.mess1on.socfreqcap
 
-import java.util.Locale
-
 internal val MainActivity.fasSupported get() = status["fas_api"] == "2" && conf["FAS_ENABLED"]?.let { it == "0" || it == "1" } == true
 internal val MainActivity.observeOnly get() = capOnly && !status.r4FasTuning(conf)
 internal val MainActivity.fasModeEditable get() = pCap && (!capOnly || observeOnly || status["strat"] == "0")
@@ -11,11 +9,8 @@ private val MainActivity.fasAdvanced get() = !observeOnly && fasSupported && sta
 internal fun fasSwitchPatch(on: Boolean, observationOnly: Boolean): Fields = when {
     !on -> mapOf("FAS_ENABLED" to "0")
     observationOnly -> mapOf("FAS_ENABLED" to "1", "FAS_OBSERVE" to "1")
-    else -> mapOf("FAS_ENABLED" to "1") // Let the daemon preserve explicit observer preferences.
+    else -> mapOf("FAS_ENABLED" to "1", "FAS_OBSERVE" to "0")
 }
-
-internal fun fasBudget(fps: Int, margin: Int, trim: Int): Double =
-    fps * (3000 + 3 * trim - 5 * margin).coerceIn(2850, 3000) / 3000.0
 
 private fun MainActivity.frameReason(reason: String?): String {
     val id = when (reason) {
@@ -67,7 +62,7 @@ internal fun MainActivity.fasPage() {
         else -> ""
     }
     card {
-        val readOnly = observe || conf["FAS_OBSERVE"] == "1"
+        val readOnly = observe || (conf["FAS_ENABLED"] == "1" && conf["FAS_OBSERVE"] == "1")
         toggle(this, getString(R.string.ia_fas), getString(if (readOnly) R.string.fas_observer else R.string.fas_auto),
             conf["FAS_ENABLED"] == "1", pWritable && fasModeEditable && fasSupported && s.running() && !s.controlHandoff(), icon = "pulse") { on ->
             if (from == epoch && route == "fas" && pWritable && fasModeEditable && fasSupported &&
@@ -125,30 +120,15 @@ internal fun MainActivity.fasTuning() {
     if (!fasAdvanced) note("模块尚未提供有效的高级调节参数，仅供查看。")
     val f = PolicyForm(this, fasModeEditable && fasAdvanced)
     val batch = fasDefaults.mapValues { (k, v) -> f.value(k, v.toString()) }
-    val margin = f.n("FAS_MARGIN_60_X10", 10)
-    val low = f.n("FAS_LOW_FPS")
-    section("均帧保护线")
     card {
-        f.bar(this, "FAS_MARGIN_60_X10", getString(R.string.fas_margin), 0..30, 10, " × 0.1 FPS", getString(R.string.fas_margin_hint, margin / 10.0))
         f.bar(this, "FAS_TARGET_PM", getString(R.string.fas_trim), -50..10, 0, "‰", getString(R.string.fas_trim_hint))
-        row(this, "1% Low 目标", "高于保护线时不试降", if (low == 0) "自动" else "$low FPS", enabled = f.canEdit) {
-            input("1% Low 目标", "0 自动，或 5–240 FPS", low.toString(), true) {
-                val n = it.trim().toIntOrNull()
-                if (n != null && (n == 0 || n in 5..240)) f.stage("FAS_LOW_FPS", n, 0) else toast("请输入 0 或 5 至 240")
-            }
-        }
+        f.pick(this, "FAS_CORRECT", getString(R.string.fas_correct),
+            listOf(R.string.fas_correct_off, R.string.fas_delay, R.string.fas_temperature).map { getString(it) },
+            1, getString(R.string.fas_correct_hint))
+        f.bar(this, "FAS_MARGIN_MHZ", getString(R.string.fas_margin), -50..100, 0, " MHz", getString(R.string.fas_margin_hint))
     }
-    val samples = listOf(60, 90, 120).joinToString("\n") { fps ->
-        val line = fasBudget(fps, margin, f.n("FAS_TARGET_PM"))
-        String.format(Locale.ROOT, "%d 帧档 → %.3f FPS", fps, line) + if (low > line) " · 不试降" else ""
-    }
-    note("均帧保护线示例，并非锁帧\n$samples")
-    card {
-        f.flag(this, "FAS_CORRECT", "实时修正", getString(R.string.fas_correct_hint), 1)
-        f.flag(this, "FAS_OBSERVE", "仅观察", "只采集呈现帧，不写 CPU 上限")
-    }
-    button("恢复推荐值", f.canEdit, true) {
+    button(getString(R.string.fas_reset), f.canEdit, true) {
         fasDefaults.forEach { (key, value) -> f.put(key, value.toString()) }; render()
     }
-    f.finish(if (validFas(batch)) null else "调节值超出范围", batch = batch)
+    f.finish(if (validFas(batch)) null else getString(R.string.fas_tuning_invalid), batch = batch)
 }

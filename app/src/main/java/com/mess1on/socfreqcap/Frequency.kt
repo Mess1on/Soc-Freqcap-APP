@@ -146,17 +146,16 @@ private fun String.inRange(range: IntRange): Boolean {
     return n.toString() == this && n in range
 }
 
-internal val fasDefaults = mapOf("FAS_MARGIN_60_X10" to 10, "FAS_TARGET_PM" to 0,
-    "FAS_CORRECT" to 1, "FAS_LOW_FPS" to 0, "FAS_OBSERVE" to 0)
+internal val fasDefaults = mapOf("FAS_TARGET_PM" to 0, "FAS_CORRECT" to 1, "FAS_MARGIN_MHZ" to 0)
 private fun validFasValue(key: String, value: String) = when (key) {
-    "FAS_MARGIN_60_X10" -> value.inRange(0..30)
+    "FAS_MARGIN_MHZ" -> value.inRange(-50..100)
     "FAS_TARGET_PM" -> value.inRange(-50..10)
-    "FAS_LOW_FPS" -> value == "0" || value.inRange(5..240)
-    "FAS_CORRECT", "FAS_OBSERVE" -> value.inRange(0..1)
+    "FAS_CORRECT" -> value.inRange(0..2)
     else -> false
 }
 internal fun validFas(values: Fields) = fasDefaults.keys.all { validFasValue(it, values[it].orEmpty()) }
-internal fun Fields.r4FasTuning(config: Fields) = r4Fas() && config["FAS_ENABLED"].orEmpty().inRange(0..1) && validFas(config)
+internal fun Fields.r4FasTuning(config: Fields) = r4Fas() && config["FAS_ENABLED"].orEmpty().inRange(0..1) &&
+    config["FAS_OBSERVE"].orEmpty().inRange(0..1) && validFas(config)
 
 private val sceneKey = Regex("SCENE_(VIDEO|SOCIAL|READING|NEWS|AUDIO|DEEP|LIGHT|MOD|HEAVY|SUSTAIN|GAME)_(BIG|MID2|MID|LITTLE|GPU|CORE)")
 internal fun String.isSceneKey(): Boolean = sceneKey.matches(this)
@@ -167,6 +166,7 @@ private fun allowedSceneValue(key: String, value: String): Boolean =
 internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean {
     if (key == "CHG_UNCAP") return r4("r4_charge") && value.inRange(0..1)
     if (key == "FAS_ENABLED") return value.inRange(0..1)
+    if (key == "FAS_OBSERVE") return value == "1" || (value == "0" && r4Fas())
     if (key.isSceneKey()) return get("r4_scene") == "1" && allowedSceneValue(key, value)
     if (restrictedImportAllowed(key, value)) return true
     if (get("strat") != "0") return false
@@ -196,7 +196,8 @@ internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean
 /** Check both the displayed and freshly synchronized configuration, including unchanged peers. */
 internal fun Fields.restrictedSaveAllowed(config: Fields, changes: Fields): Boolean {
     if (!changes.all { (k, v) -> k in config && restrictedConfigAllowed(k, v) }) return false
-    val fas = changes.keys.any { it == "FAS_ENABLED" || it in fasDefaults }
+    val fas = changes.keys.any { it == "FAS_ENABLED" || it == "FAS_OBSERVE" || it in fasDefaults }
+    if (changes["FAS_OBSERVE"] == "0" && (changes["FAS_ENABLED"] != "1" || config["FAS_ENABLED"] != "0")) return false
     val extended = changes.any { (k, v) -> k != "CHG_UNCAP" && !restrictedImportAllowed(k, v) }
     val sceneOnly = changes.isNotEmpty() && changes.keys.all { it.isSceneKey() } && get("r4_scene") == "1"
     if ((extended && !sceneOnly) || fas) {
@@ -205,7 +206,7 @@ internal fun Fields.restrictedSaveAllowed(config: Fields, changes: Fields): Bool
     if (fas) {
         if (get("fas_api") != "2") return false
         if (!r4FasTuning(config)) {
-            if (changes.any { (k, v) -> k in fasDefaults && !(k == "FAS_OBSERVE" && v == "1") }) return false
+            if (changes.keys.any { it in fasDefaults } || changes["FAS_OBSERVE"] == "0") return false
             if (changes["FAS_ENABLED"] == "1" && (changes["FAS_OBSERVE"] ?: config["FAS_OBSERVE"]) != "1") return false
         } else if (get("strat") != "0") return false
     }

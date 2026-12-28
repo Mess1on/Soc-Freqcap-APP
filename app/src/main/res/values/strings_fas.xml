@@ -18,9 +18,14 @@
     <string name="fas_confirmed">Confirmed limit in session</string>
     <string name="fas_yes">Yes</string>
     <string name="fas_unconfirmed">Unconfirmed</string>
-    <string name="fas_margin">Frame rate margin</string>
-    <string name="fas_margin_hint">Allow %1$.1f FPS at 60 FPS. Scales with detected cadence.</string>
-    <string name="fas_trim">Target frame rate trim</string>
-    <string name="fas_trim_hint">Positive values tighten the target; negative values relax it. Does not change display refresh rate.</string>
-    <string name="fas_correct_hint">Release early on short-term frame drops. Severe stalls and full-window checks always apply.</string>
+    <string name="fas_trim">Target frame rate trim (‰)</string>
+    <string name="fas_trim_hint">Positive values tighten the target; negative values relax it. Display refresh rate is unchanged.</string>
+    <string name="fas_correct">Real-time correction</string>
+    <string name="fas_correct_off">Disabled</string>
+    <string name="fas_delay">Average delay</string>
+    <string name="fas_temperature">Temperature aware</string>
+    <string name="fas_correct_hint">Average delay: adapt frame time smoothing to frame rate variance.\nTemperature aware: adjust the frame rate target with temperature and restore it as the device cools.</string>
+    <string name="fas_margin">Headroom offset (MHz)</string>
+    <string name="fas_margin_hint">Base headroom is 240–300 MHz from the device frequency table. Zero keeps it unchanged. Positive values reserve more headroom, negative values less.</string>
+    <string name="fas_reset">Reset to recommended values</string>
 </resources>

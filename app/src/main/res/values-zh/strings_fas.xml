@@ -18,9 +18,14 @@
     <string name="fas_confirmed">曾确认调频</string>
     <string name="fas_yes">是</string>
     <string name="fas_unconfirmed">未确认</string>
-    <string name="fas_margin">帧率余量偏移</string>
-    <string name="fas_margin_hint">60 帧档放宽 %1$.1f FPS，其他帧档等比例换算</string>
-    <string name="fas_trim">目标帧率微调</string>
-    <string name="fas_trim_hint">正值收紧保护线，负值放宽；不改变屏幕刷新率</string>
-    <string name="fas_correct_hint">短窗掉帧时提前撤回；关闭后仍保留严重卡顿与完整窗口保护。</string>
+    <string name="fas_trim">目标帧率微调（‰）</string>
+    <string name="fas_trim_hint">按识别帧档微调目标。正值收紧，负值放宽，不改变屏幕刷新率。</string>
+    <string name="fas_correct">实时修正</string>
+    <string name="fas_correct_off">禁用</string>
+    <string name="fas_delay">平均延迟</string>
+    <string name="fas_temperature">温度感知</string>
+    <string name="fas_correct_hint">平均延迟：根据帧率方差调整帧间隔的平滑程度。\n温度感知：随温度变化小幅调整目标帧率，降温后逐步恢复。</string>
+    <string name="fas_margin">余量偏移（MHz）</string>
+    <string name="fas_margin_hint">基础余量按本机频表在 240～300 MHz 内选取。0 表示不偏移，正值多留性能余量，负值减少余量。</string>
+    <string name="fas_reset">恢复推荐值</string>
 </resources>

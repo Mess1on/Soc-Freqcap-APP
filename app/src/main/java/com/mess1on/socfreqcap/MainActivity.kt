@@ -791,7 +791,7 @@ internal class MainActivity:ComponentActivity(){
                 if(isDestroyed||isFinishing)return@runOnUiThread
                 showBusy(null)
                 result.fold(onSuccess={conf=it.first;status=it.second;currentError="";val keys=if(words[0]=="conf_set_many")words.drop(1).map{word->word.substringBefore('=')}.toMutableSet() else mutableSetOf()
-                    if(restrictedCpu) { if (!shown.r4FasTuning(base)) keys.remove("FAS_OBSERVE") }
+                    if(restrictedCpu) { if ("FAS_ENABLED" in keys || !shown.r4FasTuning(base)) keys.remove("FAS_OBSERVE") }
                     else if(keys.any{k->k.startsWith("CPU_PCT_") || k=="GPU_PCT"}) keys.add("PERF_STRENGTH")
                     undo=if(keys.isNotEmpty() && keys.all{k->!base[k].isNullOrBlank() && !conf[k].isNullOrBlank()}) base.filterKeys{k->k in keys} to conf.filterKeys{k->k in keys} else null
                     if(e==epoch)after?.invoke();toast("$label · 已提交");render();if(ready&&route in listOf("apps","app_cap","white","sleep"))readBook()},onFailure={currentError=it.message?:"写入未确认";toast(currentError);connect()})

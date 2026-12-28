@@ -22,7 +22,7 @@ android {
         minSdk 23
         targetSdk 34
         versionCode 26017
-        versionName '2.6.12'
+        versionName 'R1 Next Preview1'
         // Retain the installed test package identity for in-place upgrades only.
         if (preview) applicationIdSuffix '.prism'
         manifestPlaceholders = [watchEnabled: preview ? 'false' : 'true', launcherLabel: '@string/app_name']

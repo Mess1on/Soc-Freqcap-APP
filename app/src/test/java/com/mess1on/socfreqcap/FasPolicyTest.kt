@@ -5,16 +5,18 @@ import org.junit.Test
 
 class FasPolicyTest {
     @Test fun oneTapDoesNotOverwriteAdvancedChoices() {
-        assertEquals(mapOf("FAS_ENABLED" to "1"), fasSwitchPatch(true, false))
+        assertEquals(mapOf("FAS_ENABLED" to "1", "FAS_OBSERVE" to "0"), fasSwitchPatch(true, false))
         assertEquals(mapOf("FAS_ENABLED" to "0"), fasSwitchPatch(false, false))
         assertEquals(mapOf("FAS_ENABLED" to "1", "FAS_OBSERVE" to "1"), fasSwitchPatch(true, true))
     }
-    @Test fun budgetMatchesNativeScaleAndClamps() {
-        assertEquals(59.0, fasBudget(60, 10, 0), 0.0001)
-        assertEquals(88.5, fasBudget(90, 10, 0), 0.0001)
-        assertEquals(118.6, fasBudget(120, 10, 5), 0.0001)
-        assertEquals(228.0, fasBudget(240, 30, -50), 0.0001)
-        assertEquals(144.0, fasBudget(144, 0, 10), 0.0001)
+    @Test fun threeIndependentControlsHaveSignedBounds() {
+        assertEquals(mapOf("FAS_TARGET_PM" to 0, "FAS_CORRECT" to 1, "FAS_MARGIN_MHZ" to 0), fasDefaults)
+        val base = fasDefaults.mapValues { it.value.toString() }
+        for ((key, range) in mapOf("FAS_TARGET_PM" to -50..10, "FAS_CORRECT" to 0..2, "FAS_MARGIN_MHZ" to -50..100)) {
+            for (n in (range.first-1)..(range.last+1)) assertEquals(n in range, validFas(base + (key to n.toString())))
+            assertFalse(validFas(base - key))
+            assertFalse(validFas(base + (key to "-0")))
+        }
     }
     @Test fun gameAndThreadPagesRefreshWhenControlMoves() {
         val base = fields("fas_exclusive=0\nfas_reason=baseline\nfas_actual=0")

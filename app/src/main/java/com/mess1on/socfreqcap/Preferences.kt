@@ -128,6 +128,7 @@ private fun MainActivity.manage(){
         row(this,"导入配置",enabled=ready,icon=if(coui)"import" else "layers"){
             input("导入配置","每行一项 KEY=VALUE") {raw->
                 val lines=raw.lines().map{it.trim()}.filter{it.isNotEmpty()&&!it.startsWith('#')&&!it.startsWith("gov_locked=")}
+                    .filterNot { it.substringBefore('=') in setOf("FAS_MARGIN_60_X10", "FAS_LOW_FPS") && it.substringBefore('=') !in conf }
                 val keys=lines.map{it.substringBefore('=')}
                 if(raw.length>40000 || lines.size !in 1..300 || keys.distinct().size!=keys.size || keys.any{it !in conf||!it.matches(Regex("[A-Z][A-Z0-9_]*"))} || lines.any{'=' !in it})toast("存在重复、未知或格式不符的配置项")
                 else {
@@ -159,7 +160,7 @@ internal fun MainActivity.drawSettings(destination: String){
         "manage"->manage()
         "about"->{
             val appName=getString(R.string.app_name)
-            val versionText="v${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}"
+            val versionText="${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}"
             card {
                 if(emitCoui(Entry(title=appName,summary=versionText,pkg=packageName)))return@card
                 gravity=Gravity.CENTER_HORIZONTAL

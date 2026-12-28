@@ -133,12 +133,15 @@ gpu_cap=420000000,382000000,1200000000,2,0""")
     }
     @Test fun activeFasRequiresCompleteValidTuning() {
         val st = fixed + mapOf("r4_fas" to "1", "fas_api" to "2", "fas_tune_api" to "2")
-        val config = fasDefaults.mapValues { it.value.toString() } + mapOf("STRATEGY" to "cap", "FAS_ENABLED" to "0")
+        val config = fasDefaults.mapValues { it.value.toString() } + mapOf("STRATEGY" to "cap", "FAS_ENABLED" to "0", "FAS_OBSERVE" to "0")
         val enable = mapOf("FAS_ENABLED" to "1")
         assertTrue(st.restrictedSaveAllowed(config, enable))
-        assertTrue(st.restrictedSaveAllowed(config, mapOf("FAS_OBSERVE" to "0")))
+        assertFalse(st.restrictedSaveAllowed(config, mapOf("FAS_OBSERVE" to "0")))
+        assertTrue(st.restrictedSaveAllowed(config, fasSwitchPatch(true, false)))
+        assertTrue(st.restrictedSaveAllowed(config, mapOf("FAS_MARGIN_MHZ" to "-50", "FAS_TARGET_PM" to "10", "FAS_CORRECT" to "2")))
         assertFalse(st.restrictedImportAllowed("FAS_OBSERVE", "0"))
-        assertFalse(st.restrictedSaveAllowed(config + ("FAS_LOW_FPS" to "4"), enable))
+        assertFalse(st.restrictedSaveAllowed(config + ("FAS_CORRECT" to "3"), enable))
+        assertFalse(st.restrictedSaveAllowed(config - "FAS_MARGIN_MHZ", fasSwitchPatch(true, false)))
         val old = st - "r4_fas"
         assertFalse(old.restrictedSaveAllowed(config, enable))
         assertTrue(old.restrictedSaveAllowed(config, enable + ("FAS_OBSERVE" to "1")))
