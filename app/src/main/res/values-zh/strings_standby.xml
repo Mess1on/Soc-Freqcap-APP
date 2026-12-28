@@ -1,8 +1,21 @@
 <resources>
-    <string name="standby_title">深睡 SoC 降频（Standby）</string>
-    <string name="standby_hint">默认关闭。进入深度空闲后额外降低一档上限，亮屏时撤回。</string>
-    <string name="standby_active">正在降低深睡频率上限</string>
-    <string name="standby_wait">需要开启深睡和熄屏保持封顶。关闭任一项后不再追加降频。</string>
-    <string name="standby_external">其他工具正在管理休眠，请保持关闭。</string>
-    <string name="standby_advice">只用本模块限频和系统 Doze 时可试开。请用一晚测试消息、闹钟、媒体、导航和亮屏恢复。使用墓碑、冻结、冰箱、NoActive、其他休眠工具、Scene 调频或其他 CPU/GPU、cpuset 控制器时，必须关闭 Standby。不确定时也请关闭。其他工具管理 Doze 时，上方深睡开关也必须关闭。</string>
+    <string name="sleep_limits">深睡频率上限</string>
+    <string name="sleep_limits_hint">0% 自动选档，比省电档低一个可用频点。拖动可预览本机上限，保存后生效。</string>
+    <string name="sleep_active">系统深度空闲 · 已下调频率上限</string>
+    <string name="sleep_auto">自动 %1$s MHz</string>
+    <string name="sleep_manual">预计 %1$s MHz</string>
+    <string name="sleep_saver"> · 省电档 %1$s MHz</string>
+    <string name="sleep_big">超大核 · CPU %1$s</string>
+    <string name="sleep_mid2">次大核 · CPU %1$s</string>
+    <string name="sleep_mid">中核 · CPU %1$s</string>
+    <string name="sleep_little">小核 · CPU %1$s</string>
+    <string name="sleep_empty">没有读到可用频表或下限，暂不追加限频。</string>
+    <string name="sleep_skip">没有更低的可用频点，跳过此项</string>
+    <string name="sleep_invalid">所选比例低于可用频点，请调高或拖回 0% 自动选档。</string>
+    <string name="sleep_external">其他工具正在管理休眠，请关闭深睡。</string>
+    <string name="sleep_wait">需要开启深睡并保留熄屏上限。关闭深睡不会清除已保存的比例。</string>
+    <string name="sleep_migrate">已保留旧版设置，当前只管理 Doze。重新开启深睡或保存滑条后，才会联动限频。</string>
+    <string name="sleep_advice">仅在熄屏放电且系统进入深度空闲后，收紧本模块已有的上限。亮屏时撤回，不冻结应用。使用其他休眠或调频工具时请关闭深睡。</string>
+    <string name="sleep_update">请更新模块后再调节深睡频率。</string>
+    <string name="sleep_verify">深睡设置回读不一致，请刷新核对。</string>
 </resources>

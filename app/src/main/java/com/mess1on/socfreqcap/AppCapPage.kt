@@ -53,19 +53,20 @@ internal fun MainActivity.drawAppCapPage(pkg:String) {
     } }
 }
 
-private fun MainActivity.appCapSlider(
+internal fun MainActivity.appCapSlider(
     box: LinearLayout,
     f: PolicyForm,
     key: String,
     title: String,
     domain: FrequencyDomain,
     current: Int,
+    summary: ((Int) -> String)? = null,
 ) {
     // Render from the staged value so dragging one slider does not snap back
     // to the daemon snapshot while the page is re-rendered.
     val safe = f.n(key, current).coerceIn(0, 100)
-    fun estimate(percent: Int): String = if (percent == 0) "跟随全局设置，不额外下压"
-    else frequencyEstimate(domain, percent)
+    fun estimate(percent: Int): String = summary?.invoke(percent) ?:
+        if (percent == 0) "跟随全局设置，不额外下压" else frequencyEstimate(domain, percent)
     if (emitCoui(com.mess1on.socfreqcap.coui.RangeRow(
             title, estimate(safe), safe, 0..100, 1, "%", f.canEdit,
             summaryFor = ::estimate,

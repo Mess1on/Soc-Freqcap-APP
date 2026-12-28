@@ -777,6 +777,11 @@ internal class MainActivity:ComponentActivity(){
                     }
                 }
                 val response=api(*words)
+                if (write == "ds_set") {
+                    val sleep = fields(api("ds_get"))
+                    val key = if (words[1] == "caps") "sleep_saved" else "enable"
+                    check(sleep[key] == words[2]) { getString(R.string.sleep_verify) }
+                }
                 val cfg=fields(api("conf_sync"));val st=fields(api("status"))
                 check(cfg["STRATEGY"] in listOf("cap","smart")&&st["alive"] in listOf("0","1")){"回读不完整，操作结果未知"}
                 check(changes.all{(k,v)->cfg[k]==v}){"设置读回不一致，请刷新核对"}

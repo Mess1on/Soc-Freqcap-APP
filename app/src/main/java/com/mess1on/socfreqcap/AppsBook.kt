@@ -547,34 +547,20 @@ private fun MainActivity.drawSleepBook() {
     val d = if (demo) mapOf("enable" to "1", "alive" to "1") else b.ds
     val canEdit = bookWriteEnabled() && b.fresh == "sleep"
     val count = if (demo) previewWhite.size else appsState.whitelist.size
-    val key = "DEEP_SLEEP_FREQ"
-    val standby = conf[key] == "1"
     val blocked = d["noactive"] == "1" || d["dsphase"] == "external"
-    val eligible = d["enable"] == "1" && !blocked && conf["SCREEN_POLICY"] != "uncap"
     card {
-        toggle(this, "深睡开关", sleepState(d), d["enable"] == "1", canEdit) { checked ->
+        val state = if (status["standby_active"] == "1" && d["enable"] == "1" && d["dsidle"] == "1")
+            getString(R.string.sleep_active) else sleepState(d)
+        toggle(this, "深睡开关", state, d["enable"] == "1", canEdit && (!blocked || d["enable"] == "1")) { checked ->
             if (canChange(b, "sleep")) mutate("切换深睡", "ds_set", "enable", if (checked) "1" else "0")
             else render()
-        }
-        if (key in conf || demo) {
-            val hint = when {
-                blocked -> R.string.standby_external
-                !eligible -> R.string.standby_wait
-                status["standby_active"] == "1" -> R.string.standby_active
-                else -> R.string.standby_hint
-            }
-            toggle(this, getString(R.string.standby_title), getString(hint), standby,
-                canEdit && status.running() && (standby || eligible)) { on ->
-                if (canChange(b, "sleep") && (!on || eligible)) commitBookConfig(key, if (on) "1" else "0")
-                else render()
-            }
         }
         row(this, "永久白名单", value = if (d.isEmpty()) "—" else "$count 项", icon = "shield", link = true) {
             go("white", "深睡白名单")
         }
         row(this, "刷新状态", icon = "refresh", enabled = ready && !busy) { readBook() }
     }
-    if (key in conf || demo) note(getString(R.string.standby_advice))
+    if (d["sleep_api"] == "1") drawSleepCaps(d, canEdit, blocked)
     note("熄屏放电后等待系统空闲。重要提醒可能延迟，请先用非关键闹钟验证。")
     if (!restrictedCpu) {
         section("主守护巡检", "独立于深睡开关")
@@ -585,8 +571,8 @@ private fun MainActivity.drawSleepBook() {
                 commitBookConfig("GAME_DND",if(it)"1" else "0")
             }
         }
-    } else {
-        note("预览守护当前仅支持 CPU/GPU 上限与场景交权；巡检参数由模块默认策略管理。")
+    } else if (d["sleep_api"] != "1" && b.fresh == "sleep") {
+        note(getString(R.string.sleep_update))
     }
 }
 
