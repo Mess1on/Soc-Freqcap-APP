@@ -59,7 +59,7 @@ internal fun MainActivity.kinReadTarget(s: KinSession, t: KinTarget) {
 }
 
 internal fun MainActivity.kinSample(s: KinSession, b: KinInput) {
-    if (s.prepared !== b || !studioReady || s.pending || !kinUsage.canSend(false) ||
+    if (s.prepared !== b || !studioReady || s.pending || !canAdvise(false) ||
         kinBlocked(b.target) || b.target.key == "category:reading") return
     val t = b.target
     val pref = studio.preference()
@@ -98,13 +98,13 @@ internal fun MainActivity.kinReview(s: KinSession) {
         for ((key, info) in studioMetrics) if (sample.has(key)) row(this, info.first, value = sample.get(key).toString() + info.second)
         row(this, "完整请求", "不含计额标识", icon = "log") { showText("发送数据", payload.toString(2)) }
     }
-    note("发送至 Kin 策略接口：学习偏好、整机负载与当前目标值。另附安装随机标识计额，不发包名和配置指纹。建议不会自动写入。")
+    note(aiPrivacy("发送至 Kin 策略接口：学习偏好、整机负载与当前目标值。另附安装随机标识计额，不发包名和配置指纹。建议不会自动写入。"))
     if (s.message.isNotBlank()) note(s.message)
-    if (!kinUsage.canSend(s.pending)) note("今日额度已用完。")
-    button(if (s.pending) "按原请求重试" else "发送并生成建议", studioReady && kinUsage.canSend(s.pending)) {
+    if (!canAdvise(s.pending)) note("今日额度已用完。")
+    button(if (s.pending) "按原请求重试" else "发送并生成建议", studioReady && canAdvise(s.pending)) {
         val at = s.at
         kinFetch(s, "核对目标和采样", { kinFresh(at); b.verify(kinPrepare(b.target)); kinFresh(at) }) {
-            if (!started || s.request != raw || s.prepared !== b || !kinUsage.canSend(s.pending)) return@kinFetch
+            if (!started || s.request != raw || s.prepared !== b || !canAdvise(s.pending)) return@kinFetch
             s.pending = true
             guestTune(payload) { r ->
                 if (studio.kin !== s || s.request != raw || s.prepared !== b) return@guestTune

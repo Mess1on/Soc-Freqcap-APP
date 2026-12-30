@@ -33,7 +33,7 @@ internal fun MainActivity.studioSample(s:StudioState){
     val base=s.current?:return
     val pkg=base.pkg;val goal=s.prompt()
     val pref=s.preference()
-    if (!studioReady || s !== studio || s.hasRequest || !guestUsage.canSend(false)) return
+    if (!studioReady || s !== studio || s.hasRequest || !canAdvise(false)) return
     if (SystemClock.elapsedRealtime()-s.readAt !in 0L until 300000L) return toast("基线已过期，请刷新。")
     val prompt=if(pkg.isEmpty())"读取 CPU、GPU、温度及电量，仅在本机预览。" else "请在开始后切换到 ${studioName(pkg)}，保持前台约 10 秒。采样不会自动上传。"
     ask("采集当前负载？",prompt,"开始"){
@@ -63,11 +63,11 @@ internal fun MainActivity.studioReview(s:StudioState){
         for((k,info) in studioMetrics)if(values.has(k))row(this,info.first,value=values.get(k).toString()+info.second)
         row(this,"核对完整数据","不包含额外的安装随机标识",icon="log"){showText("请求预览",payload.toString(2))}
     }
-    note("发送至原项目服务：设备、频点、配置、负载与目标描述，单应用时还包含所选包名。附加安装随机标识用于计额。有效建议占用当日额度，不会自动写入。")
+    note(aiPrivacy("发送至原项目服务：设备、频点、配置、负载与目标描述，单应用时还包含所选包名。附加安装随机标识用于计额。有效建议占用当日额度，不会自动写入。"))
     if(s.message.isNotBlank())note(s.message)
-    if(!guestUsage.canSend(s.pending))note("今日额度已用完，北京时间 00:00 重置。")
-    button(if(s.pending)"按原请求重试" else "发送并生成建议",studioReady && guestUsage.canSend(s.pending)){
-        if(!guestUsage.canSend(s.pending)){render();return@button}
+    if(!canAdvise(s.pending))note("今日额度已用完，北京时间 00:00 重置。")
+    button(if(s.pending)"按原请求重试" else "发送并生成建议",studioReady && canAdvise(s.pending)){
+        if(!canAdvise(s.pending)){render();return@button}
         val at=s.readAt
         fetch("核对采样时效",{
             req.verifyTime(); req.base.verify(collectStudio(req.base.pkg)); req.verifyTime()
@@ -75,7 +75,7 @@ internal fun MainActivity.studioReview(s:StudioState){
             ""
         }){
             if(s.request!==req || s!==studio || !started)return@fetch
-            if(!guestUsage.canSend(s.pending)){render();return@fetch}
+            if(!canAdvise(s.pending)){render();return@fetch}
             s.pending=true
             guestTune(payload){r->
                 if(studio!==s||req!==s.request)return@guestTune

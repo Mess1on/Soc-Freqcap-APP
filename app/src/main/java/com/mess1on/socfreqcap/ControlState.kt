@@ -16,7 +16,7 @@ internal fun String.isControlPage() = when (this) {
 }
 
 private val controls = listOf("alive", "paused", "disabled", "safemode", "pid", "strat", "cap_only", "sf_options",
-    "cpu_control", "cpu_system", "cpu_downonly", "handoff_pending", "r4_charge", "r4_kernel", "r4_cpuset", "r4_boost",
+    "cpu_control", "cpu_system", "cpu_downonly", "handoff_pending", "r4_charge", "r4_kernel", "r4_cpuset", "kt_cpuset_presets", "r4_boost",
     "r4_min", "r4_offline", "r4_threads", "r4_limiter", "ta_tune_api", "ta_rules_api", "ta_profile_api", "ta_bind_api", "r4_fas", "fas_api", "fas_tune_api")
 
 internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
@@ -38,7 +38,8 @@ internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
 internal enum class GroupEffect { DISABLED, CUSTOM_REQUIRED, OFFLINE, SUSPENDED, BLOCKED, APPLIED, WAITING }
 internal fun Fields.groupEffect(mode: Int, requested: Boolean, offline: Boolean) = when {
     !requested -> GroupEffect.DISABLED
-    mode != 3 -> GroupEffect.CUSTOM_REQUIRED
+    mode !in 1..3 -> GroupEffect.SUSPENDED
+    mode != 3 && !presetCpuset() -> GroupEffect.CUSTOM_REQUIRED
     offline -> GroupEffect.OFFLINE
     !running() || this["state"] != "normal" || this["screen"] != "on" || this["handoff_pending"] == "1" ||
         this["cpu_control"] == "pending" || number("ta_pending") > 0 -> GroupEffect.SUSPENDED
@@ -61,9 +62,9 @@ internal fun parseGroupRanges(raw: String): Fields = fields(raw).filter { (k, v)
 }
 
 // 只在提交离线请求时联动关闭 cpuset；不写入草稿，取消离线不会留下隐式更改。
-internal fun Fields.usesCustomCpuset() = this["KERNEL_TUNE"] == "3" && this["KT_CPUSET"] == "1"
+internal fun Fields.presetCpuset() = get("kt_cpuset_presets")=="1" && offersControl("r4_cpuset") && offersControl("r4_kernel")
+internal fun Fields.usesTuningCpuset() = this["KERNEL_TUNE"] in setOf("1","2","3") && this["KT_CPUSET"] == "1"
 internal fun frequencyBatch(config: Fields, draft: Fields): Fields =
-    if (draft["BIG_OFFLINE"] == "1" && config.usesCustomCpuset()) draft + ("KT_CPUSET" to "0") else draft
+    if (draft["BIG_OFFLINE"] == "1" && config.usesTuningCpuset()) draft + ("KT_CPUSET" to "0") else draft
 
-internal fun groupChange(on: Boolean): Fields = if (on) mapOf("KERNEL_TUNE" to "3", "KT_CPUSET" to "1")
-    else mapOf("KT_CPUSET" to "0")
+internal fun groupChange(on: Boolean): Fields = mapOf("KT_CPUSET" to if (on) "1" else "0")

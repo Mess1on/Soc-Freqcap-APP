@@ -650,7 +650,7 @@ internal class MainActivity:ComponentActivity(){
             val result = runCatching {
                 val st = fields(api("status"))
                 check(st["alive"] in setOf("0", "1"))
-                val kernel = if (pageName == "tuning") runCatching { api("ktune_info") }.getOrNull() else null
+                val kernel = if (pageName == "tuning") runCatching { api("ktune_info") }.getOrDefault("") else null
                 val groups = if (pageName == "tuning" && st.offersControl("r4_cpuset")) {
                     val r = RootShell.execSync(CPUSET_READ, 4000)
                     if (r.ok()) parseGroupRanges(r.out.orEmpty()) else emptyMap()
@@ -730,7 +730,7 @@ internal class MainActivity:ComponentActivity(){
         if (route.isControlPage() && words[0] == "conf_set_many" && status.controlHandoff()) {
             toast(getString(R.string.ctrl_retry)); poll(); return
         }
-        val e=epoch;val base=conf;val shown=status;showBusy("$label…")
+        val e=epoch;val base=conf;val shown=status;val shownKernel=if(route=="tuning")policyData.kernel else "";showBusy("$label…")
         io.execute{
             val result=runCatching{
                 val before=fields(api("status"));check(before["disabled"]=="0"){"模块已停用，请刷新"}
@@ -768,6 +768,14 @@ internal class MainActivity:ComponentActivity(){
                 if(changes.isNotEmpty()){
                     val current=fields(api("conf_sync"));check(current["STRATEGY"]==base["STRATEGY"]&&changes.keys.all{current[it]==base[it]}){"配置已变化，请刷新再试"}
                     if (restricted) {
+                        if (changes.keys.any { it == "KERNEL_TUNE" || it.startsWith("KT_") }) {
+                            check(listOf("BIG_OFFLINE","KERNEL_TUNE","KT_CPUSET").all { current[it]==base[it] }) { "调优配置已变化，请刷新" }
+                        }
+                        if (changes.keys.any { it.startsWith("KT_UP") || it.startsWith("KT_DN") || it=="KT_HISPEED" }) {
+                            val fresh = kernelTargets(before,api("ktune_info"))
+                            check(fresh.map { it.identity } == kernelTargets(shown,shownKernel).map { it.identity } &&
+                                changes.keys.filter { it.startsWith("KT_") && it!="KT_CPUSET" }.all { k -> fresh.any { it.key==k && it.editable } }) { "核心或调速器已变化，请刷新" }
+                        }
                         check(changes.size==words.size-1 && shown.restrictedSaveAllowed(base,changes) &&
                             before.restrictedSaveAllowed(current,changes)) { "控制能力或频率域已变化，请刷新" }
                         if ("FAS_ENABLED" in changes || changes.keys.any { it in fasDefaults }) {
@@ -815,12 +823,13 @@ internal class MainActivity:ComponentActivity(){
         val e=epoch;showBusy("正在请求调节建议")
         val op = if (payload.has("strategy")) GuestOp.KIN else GuestOp.TUNE
         val meter=if(op==GuestOp.KIN)kinUsage else guestUsage
-        meter.consume()
+        val custom=CustomAi.saved(this)!=null
+        if(!custom)meter.consume()
         SocCloud.submit(this,op,payload.toString()) { result ->
             main.post{
                 if(!isDestroyed&&!isFinishing){
                     showBusy(null)
-                    updateUsage(result,null,meter)
+                    if(!custom)updateUsage(result,null,meter)
                     if(e==epoch)runCatching{done(result)}.onFailure{toast("服务回包无法解析");render()} else render()
                 }
             }

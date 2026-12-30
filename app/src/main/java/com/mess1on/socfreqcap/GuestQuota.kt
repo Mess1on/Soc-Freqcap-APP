@@ -9,6 +9,11 @@ internal fun canRetryGuest(code:String) = code in setOf(
     "RESERVATION_EXPIRED", "QUOTA_RESERVED"
 )
 internal fun guestError(code:String) = when(code){
+    "TLS_ERROR" -> "HTTPS 证书校验失败，请检查服务证书和设备时间。"
+    "CUSTOM_ERROR" -> "自定义服务未返回有效建议，请测试连接并核对模型。"
+    "AI_PROVIDER_BILLING" -> "模型订阅未确认，未生成建议。"
+    "AI_UNAVAILABLE" -> "内置服务尚未配置模型。"
+    "AI_UPSTREAM_FAILED" -> "模型服务暂时不可用，请稍后重试。"
     "NETWORK_ERROR" -> "网络不可用，请稍后再试。"
     "GUEST_UNAVAILABLE", "UNAUTHORIZED" -> "免登录接口暂不可用，仍可使用本机问答。"
     "AI_DAILY_BUDGET" -> "今日服务总额度已用完，北京时间零点重置。"
@@ -30,9 +35,10 @@ internal fun MainActivity.updateUsage(result:JSONObject,stamp:Long?,meter:GuestU
 
 /** A background quota query never blocks the editor or submits a tuning request. */
 internal fun MainActivity.queryGuestQuota(){
+    if(CustomAi.saved(this)!=null && route!="quota")return
     if(guestUsage.loading || busy || isFinishing || isDestroyed || !started)return
     val stamp=guestUsage.start()
-    if(route=="quota")render()
+    if(route in listOf("quota","ai","ai_kin"))render()
     SocCloud.submit(this,GuestOp.QUOTA,"{}"){response->
         main.post {
             if(isFinishing || isDestroyed)return@post

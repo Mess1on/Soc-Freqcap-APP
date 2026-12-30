@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ControlStateTest {
-    private val live = fields("alive=1\npid=1234\nsf_options=1\ncap_only=1\ncpu_downonly=1\nstrat=0\ncpu_control=downonly\nhandoff_pending=0\nstate=normal\nscreen=on\nr4_kernel=1\nr4_cpuset=1\nr4_threads=1\nr4_offline=1\nr4_boost=1\nr4_min=1\nr4_limiter=1")
+    private val live = fields("alive=1\npid=1234\nsf_options=1\ncap_only=1\ncpu_downonly=1\nstrat=0\ncpu_control=downonly\nhandoff_pending=0\nstate=normal\nscreen=on\nr4_kernel=1\nr4_cpuset=1\nkt_cpuset_presets=1\nr4_threads=1\nr4_offline=1\nr4_boost=1\nr4_min=1\nr4_limiter=1")
     private val gap = live + fields("cpu_control=pending\nstate=unknown\nreason=focus_wait\nscreen=unknown")
     private val conf = fields("STRATEGY=cap\nKERNEL_TUNE=2\nKT_CPUSET=0\nBIG_OFFLINE=0\nTHREAD_ALLOC=0")
     @Test fun retiredSleepSwitchCannotBeWrittenOrImported() {
@@ -58,8 +58,8 @@ class ControlStateTest {
         assertFalse(full.restrictedSaveAllowed(conf + ("STRATEGY" to "smart"), groupChange(true)))
     }
     @Test fun cpusetRequiresExplicitOptInAndNoOfflineConflict() {
-        assertEquals(mapOf("KT_CPUSET" to "1", "KERNEL_TUNE" to "3"),groupChange(true))
-        assertFalse(live.restrictedSaveAllowed(conf, mapOf("KT_CPUSET" to "1")))
+        assertEquals(mapOf("KT_CPUSET" to "1"),groupChange(true))
+        assertFalse((live - "kt_cpuset_presets").restrictedSaveAllowed(conf, mapOf("KT_CPUSET" to "1")))
         assertFalse(live.restrictedSaveAllowed(conf + ("BIG_OFFLINE" to "1"),groupChange(true)))
         assertFalse(live.restrictedSaveAllowed(conf + groupChange(true),mapOf("BIG_OFFLINE" to "1")))
         assertTrue(live.restrictedSaveAllowed(conf + groupChange(true),groupChange(false)))
@@ -75,7 +75,7 @@ class ControlStateTest {
         assertFalse((device - "r4_cpuset").restrictedSaveAllowed(current, batch))
         assertFalse(gap.restrictedSaveAllowed(current, batch))
         assertFalse((device + ("strat" to "1")).restrictedSaveAllowed(current, batch))
-        assertEquals("3", (current + batch)["KERNEL_TUNE"])
+        assertEquals("2", (current + batch)["KERNEL_TUNE"])
         assertEquals("1", (current + batch)["GPU_BOOST_OFF"])
         assertFalse("KT_CPUSET" in draft)
     }
@@ -88,7 +88,7 @@ class ControlStateTest {
             val only = mapOf(other to "1")
             assertEquals(only, frequencyBatch(current, only))
         }
-        assertEquals(draft, frequencyBatch(current + ("KERNEL_TUNE" to "2"), draft))
+        assertEquals(draft, frequencyBatch(current + ("KERNEL_TUNE" to "0"), draft))
         assertEquals(draft, frequencyBatch(conf, draft))
         assertEquals(groupChange(false), frequencyBatch(current, groupChange(false)))
     }

@@ -23,6 +23,9 @@ internal class StudioState(val root: String?, val linked: Boolean, val strategy:
     var preset = 0
     var goal = ""
     var readAt = 0L
+    var menuScope:TuneScope?=null
+    var expanded=false
+    var lastDomain:DomainUndo?=null
     var domain = TuneDomain.LIMIT
     var aiDomain: TuneDomain? = null
     var domainStamp = ""
@@ -37,7 +40,7 @@ internal class StudioState(val root: String?, val linked: Boolean, val strategy:
     fun discard() {
         request = null; pending = false; draft = null; cloudDraft = null; message = ""
     }
-    val hasRequest get() = request != null || pending || kin.request != null || kin.pending
+    val hasRequest get() = domainRequest != null || domainPending || request != null || pending || kin.request != null || kin.pending
     fun selectScope(next: TuneScope) {
         extra = false; scope = next; pkg = ""; current = null; discard(); answers.fill(0)
         kin.clear(); kin.hardware = null; kin.hardwareMessage = ""; kin.target = when (next) {
@@ -47,6 +50,7 @@ internal class StudioState(val root: String?, val linked: Boolean, val strategy:
         }
     }
     fun target(value: String) {
+        menuScope=null; aiDomain=null; domainAdvice=null; domainEntry=null
         discard(); current = null; pkg = value; answers.fill(0); kin.clear()
         kin.target = null; kin.hardware = null; kin.hardwareMessage = ""
         extra = value.isNotEmpty() || strategy == "cap"
@@ -97,10 +101,11 @@ internal fun MainActivity.drawStudio() {
     if (route=="ai" && s.aiEntry !== history.last()) {
         // Fresh entry from the AI hub: discard any previous single-app target.
         s.aiEntry = history.last()
-        s.extra = false; s.pkg = ""
+        s.selectScope(TuneScope.LEARN);s.menuScope=null;s.aiDomain=null;s.lastDomain=null
+        s.domainEntry=null;s.domainRequest=null;s.domainAdvice=null;s.domainPending=false;s.domainRaw=emptyMap();s.expanded=false
         if (studioTarget(args)) s.target(args)
     }
-    if (route=="ai" && !s.extra && s.pkg.isEmpty() && !studioTarget(args)) {
+    if (route=="ai" && s.menuScope==null && !s.extra && s.pkg.isEmpty() && !studioTarget(args)) {
         s.aiDomain = s.domain
         drawAiDomain(s)
         return
@@ -121,13 +126,14 @@ internal fun MainActivity.drawStudio() {
                 main.post { if (started && studio===s && history.lastOrNull()===entry && route == entry?.name && studioReady) refreshStudio(s) }
             }
             if (profileInFlight()) return legacyRecovery(s)
-            if (route=="ai_kin") kinCurrent(s)
+            if (route=="ai_kin" || s.menuScope!=null) kinCurrent(s)
+            if (!s.hasRequest) aiServiceCard()
+            if (route=="ai" && !studioTarget(args)) aiScopes(s)
             if (s.extra || s.scope == TuneScope.LEARN) studioHome(s) else kinHome(s.kin)
-            if(!s.hasRequest) card {
+            if(!s.hasRequest && s.pkg.isEmpty()) card {
                 row(this, "调节单个应用", "只读取你选择的应用，不发送应用列表", icon="app", enabled=studioReady, link=true) {
                     s.filter="";s.shown=24;go("ai_pick","选择应用")
                 }
-                row(this,"AI 调节额度", "免登录 · 北京时间零点重置",guestUsage.text(),"chart",enabled=!busy,link=true){go("quota","AI 调节额度")}
             }
             if (!s.hasRequest && s.pkg.isEmpty()) legacyRecovery(s)
         }
@@ -158,22 +164,22 @@ private fun MainActivity.studioHome(s: StudioState) {
     }
     if (s.message.isNotBlank()) note(s.message)
     val base=s.current
-    if (app) section("单应用调节",studioName(s.pkg))
     if (s.draft!=null) button("查看调节预览",!busy) {go("ai_preview","调节预览")}
     if (s.request!=null) {
         button(if(s.pending) "按原请求重试" else "查看待发送数据",!busy){go("ai_review","发送前核对")}
         return
     }
-    if (base==null || s.extra) card {
+    if (app) section("单应用调节",studioName(s.pkg))
+    else section("调节范围", if (s.extra) "固定模式 · 整机调节" else "学习参数")
+    card {
         row(this,if(base==null)"读取调节基线" else "刷新调节基线",if(app) s.pkg else "本机读取，不会提交参数",icon="refresh",enabled=studioReady) {studioRead(s)}
+        if (base!=null && s.extra) for ((key,limit) in base.allowed) row(this,limit.title,value=base.display(key,base.before.getValue(key)))
+
     }
-    if (base!=null && s.extra) card {
-        for ((key,limit) in base.allowed) row(this,limit.title,value=base.display(key,base.before.getValue(key)))
-    }
-    goalCard(s)
-    button("AI 调节",studioReady && base!=null && guestUsage.canSend(false)){studioSample(s)}
-    if(!guestUsage.canSend(false))note("今日建议额度已用完。本地预览不受影响。")
-    else note("先采集本机负载，核对后再发送。建议需预览并确认才会写入。")
+    aiPromptsInline(s)
+    button("AI 调节",studioReady && base!=null && canAdvise(false)){studioSample(s)}
+    note(aiPrivacy("先采集本机负载，核对后再发送。建议需预览并确认才会写入。"))
+    if(!canAdvise(false))note("今日建议额度已用完。本地预览不受影响。")
     if (!s.extra && pSmart) {
         section("问答调优", "仅在本机")
         button(if(s.answers.any{it!=0}) "继续问答" else "开始问答",studioReady && base!=null,true){go("ai_survey","问答调优")}

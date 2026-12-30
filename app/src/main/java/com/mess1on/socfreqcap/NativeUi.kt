@@ -62,28 +62,8 @@ internal fun MainActivity.segments(vararg choices: Pair<String, Int>, selected: 
 
 internal fun MainActivity.segmentControl(labels: List<String>, at: Int, enabled: Boolean, box: LinearLayout? = null, select: (Int) -> Unit) {
     if (emitCoui(Segments(labels, at, enabled, select))) return
-    val inset = dp(4)
-    val rail = horizontal().apply {
-        background = round(if (pagePaper == null) mix(bg, ink, .06f) else surface, 28)
-        setPadding(inset, inset, inset, inset)
-        clipToPadding = false
-    }
-    labels.forEachIndexed { i, text ->
-        val current = i == at
-        val item = label(text, 15, if (current) style.activeText else ink, current).apply {
-            gravity = Gravity.CENTER
-            minimumHeight = dp(48)
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            background = pressed(if (current) surface else Color.TRANSPARENT, 24)
-            if (current) elevation = dp(2).toFloat()
-            isSelected = current
-            isEnabled = enabled
-            if (!enabled) alpha = .55f
-            isFocusable = true
-            setOnClickListener { if (isEnabled && !current) select(i) }
-        }
-        rail.addView(item, lp(0, -2, 1f))
-    }
+    if (at !in labels.indices) return
+    val rail = contourTabs(labels, at, enabled, select)
     (box ?: page).addView(rail, lp().apply {
         if (box != null) { marginStart = dp(16); marginEnd = dp(16) }
         bottomMargin = dp(12)

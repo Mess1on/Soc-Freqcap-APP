@@ -32,13 +32,22 @@ internal object SocCloud {
 
     fun submit(context: Context, op: GuestOp, raw: String, done: (JSONObject) -> Unit) {
         if (raw.length > 4096 || (op == GuestOp.QUOTA && raw != "{}")) { done(failure("BAD_REQUEST")); return }
-        if (BASE.isEmpty()) { done(failure("BACKEND_NOT_CONFIGURED")); return }
+        val custom = op != GuestOp.QUOTA && CustomAi.saved(context) != null
+        if (!custom && BASE.isEmpty()) { done(failure("BACKEND_NOT_CONFIGURED")); return }
         val app = context.applicationContext
         try {
             work.execute {
-                val result = try { operate(app, op, raw) }
-                catch (_: IOException) { failure("NETWORK_ERROR") }
-                catch (_: Exception) { failure("BAD_RESPONSE") }
+                val result = try {
+                    if (custom) {
+                        val input = JSONObject(raw)
+                        require(!input.has("installation") && !input.has("installationId"))
+                        val data = CustomAi.suggest(app,input)
+                        if(!data.has("recommendation")) failure("CUSTOM_ERROR") else JSONObject().put("ok",true).put("recommendation",suggestion(data,input))
+                    } else operate(app, op, raw)
+                }
+                catch (_: javax.net.ssl.SSLException) { failure("TLS_ERROR") }
+                catch (_: IOException) { failure(if (custom) "CUSTOM_ERROR" else "NETWORK_ERROR") }
+                catch (_: Exception) { failure(if (custom) "CUSTOM_ERROR" else "BAD_RESPONSE") }
                 done(result)
             }
         } catch (_: RejectedExecutionException) { done(failure("CLIENT_BUSY")) }

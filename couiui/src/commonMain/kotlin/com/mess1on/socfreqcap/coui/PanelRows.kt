@@ -127,10 +127,7 @@ private fun PanelRow(row: Element, icon: suspend (String) -> ImageBitmap?) {
                 }
             },
         )
-        is Segments -> SegmentButton(
-            items = row.labels, selectedIndex = row.selected, onSelectedIndexChange = row.select,
-            modifier = PanelCardModifier, height = 48.dp, enabled = row.enabled,
-        )
+        is Segments -> ContourStrip(row, PanelCardModifier)
         is Caption -> SmallTitle(text = localized(row.text))
         is Action -> TextButton(
             text = localized(row.title),

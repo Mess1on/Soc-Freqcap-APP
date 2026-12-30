@@ -1600,4 +1600,6 @@
     <string name="biz_composite_import_configuration_submitted">导入配置 · 已提交</string>
     <string name="biz_composite_restore_defaults_submitted">恢复默认 · 已提交</string>
     <string name="biz_action_apply_changes">应用更改</string>
+    <string name="biz_ai_backend">AI 后端</string>
+    <string name="biz_ai_builtin_guest">项目内置免登录服务，不保存密钥</string>
 </resources>

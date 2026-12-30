@@ -170,15 +170,6 @@ internal class PolicyForm(
             a.choose(title, options, i) { if (it in options.indices) stage(k, it, default) }
         }
     }
-    fun number(box: LinearLayout, k: String, title: String, max: Int, unit: String) {
-        val v = n(k, -1)
-        a.row(box, title, value = if (v == -1) "跟随预设" else "$v $unit", enabled = canEdit && k in source) {
-            a.input(title, "0–$max $unit，-1 跟随预设", v.toString()) {
-                val next = it.trim().toIntOrNull()
-                if (next == null || next !in -1..max) a.toast("请填写 -1 至 $max 的整数") else stage(k, next, -1)
-            }
-        }
-    }
     fun finish(error: String? = null, confirm: String = "", batch: Fields = patch,
                custom: (() -> Unit)? = null, after: (() -> Unit)? = null) {
         if (!pending) return

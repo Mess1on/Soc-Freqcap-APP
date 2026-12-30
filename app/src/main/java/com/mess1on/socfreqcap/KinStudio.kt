@@ -65,7 +65,7 @@ internal fun MainActivity.kinBlocked(t:KinTarget) = policyData.drafts[if(t.kind=
 internal fun MainActivity.kinHome(s: KinSession) {
     val t = s.target
     val kind=if(studio.scope==TuneScope.STATE) "state" else "category"
-    card {
+    if (route!="ai") card {
         row(this,"当前目标",t?.title?:"请选择目标","更换",if(kind=="state") "layers" else "app",enabled=!busy && s.request==null && !s.pending){kinPick(s,kind)}
     }
     note(if(kind=="state") "每次最多 5 个百分点。持续高载不提频，游戏交还系统。" else "只改一个分类，不改名单。分类上限不能突破全局限制。")
@@ -118,19 +118,19 @@ private fun MainActivity.kinControls(s: KinSession, b: KinInput) {
         s.advice = KinAdvice("本机手动调节，未请求云端。", s.manual)
         go("ai_kin_preview", "调节预览")
     }
+    if (b.target.key == "category:reading") {
+        note("阅读是 Soc 独立分类，当前 Kin 接口未提供该分类。可在本机调节，不会混用新闻策略。")
+    } else {
+        section("云端建议", CustomAi.saved(this)?.second ?: kinUsage.text())
+        aiPromptsInline(studio)
+        if (!canAdvise(false)) note("今日额度已用完，仍可本机调节。")
+        button("AI 调节", studioReady && canAdvise(false)) { kinSample(s, b) }
+        note("云端仅给出方向，不合并手动选项。先在本机采样，核对后再发送。")
+    }
     localDirections(b.allowRaise, studioReady) { step ->
         if (studio.kin===s && s.prepared===b && !s.pending) {
             s.advice=KinAdvice(if(step<0) "本地省电方案" else "本地流畅方案",b.current.mapValues{step})
             go("ai_kin_preview","调节预览")
         }
     }
-    if (b.target.key == "category:reading") {
-        note("阅读是 Soc 独立分类，当前 Kin 接口未提供该分类。可在本机调节，不会混用新闻策略。")
-        return
-    }
-    section("云端建议", kinUsage.text())
-    goalCard(studio)
-    if (!kinUsage.canSend(false)) note("今日额度已用完，仍可本机调节。")
-    note("云端仅给出方向，不合并手动选项。先在本机采样，核对后再发送。")
-    button("AI 调节", studioReady && kinUsage.canSend(false)) { kinSample(s, b) }
 }

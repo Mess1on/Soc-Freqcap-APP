@@ -78,7 +78,7 @@ internal fun MainActivity.coreControls(f: PolicyForm) {
                 row(this, title, detail, value = "系统管理")
                 return
             }
-            val switching = key == "BIG_OFFLINE" && conf[key] != "1" && conf.usesCustomCpuset()
+            val switching = key == "BIG_OFFLINE" && conf[key] != "1" && conf.usesTuningCpuset()
             val canSwitch = !switching || !capOnly ||
                 (status.offersControl("r4_kernel") && status.offersControl("r4_cpuset"))
             val hint = when {
@@ -113,7 +113,7 @@ internal fun MainActivity.kernelPage() {
         body(this, when {
             !supported -> "本机调速器由系统管理。守护只读取升降频间隔和 hispeed_load，不写入内核。"
             capOnly -> "可调整升降频间隔和 hispeed_load，不切换调速器。"
-            else -> "按机型调整升降频节奏。自定义可设置 hispeed_load 和 cpuset，关闭后还原。"
+            else -> getString(R.string.kt_help)
         })
         toggle(this, getString(R.string.ia_kernel_title), when {
             !supported && mode > 0 -> "未接管 · 已保存${labels[mode - 1]}档"
@@ -133,8 +133,8 @@ internal fun MainActivity.kernelPage() {
         }
         segmentControl(labels, selected - 1, editable && mode > 0, this) { index ->
             if (index in labels.indices) {
-                if (index != 2 && f.on("KT_CPUSET") && (!capOnly || status.offersControl("r4_cpuset"))) {
-                    f.put("KT_CPUSET", "0", "0")
+                if(index!=2 && f.on("KT_CPUSET") && !status.presetCpuset()) {
+                    toast(getString(R.string.group_custom)); return@segmentControl
                 }
                 f.stage("KERNEL_TUNE", index + 1, 0)
             }
@@ -147,6 +147,8 @@ internal fun MainActivity.kernelPage() {
     card {
         val hint = when {
             !canGroup -> R.string.group_unsupported
+            mode == 0 -> R.string.kt_disabled
+            mode != 3 && !status.presetCpuset() -> R.string.group_custom
             offline -> R.string.group_offline
             "KT_CPUSET" in f.patch || (requested && "KERNEL_TUNE" in f.patch) -> R.string.group_draft
             else -> when (effect) {
@@ -159,8 +161,8 @@ internal fun MainActivity.kernelPage() {
                 GroupEffect.WAITING -> R.string.group_wait
             }
         }
-        toggle(this, "自适配 cpuset", getString(hint), requested && mode == 3,
-            editable && canGroup && (!offline || (requested && mode == 3))) { on ->
+        toggle(this, "自适配 cpuset", getString(hint), requested,
+            editable && canGroup && (requested || (mode > 0 && !offline && (mode == 3 || status.presetCpuset())))) { on ->
             groupChange(on).forEach { (key,value) -> f.put(key,value,"0") }
             render()
         }
@@ -172,20 +174,11 @@ internal fun MainActivity.kernelPage() {
             for (name in groupNames) data.groupRanges[name]?.let { policyReading(this, name, it) }
         }
     }
-    if (mode == 3) {
-        section("自定义", if (!supported) "已保存 · 只读" else "−1 跟随预设")
-        card {
-            if ("KT_HISPEED" in conf) f.number(this, "KT_HISPEED", "hispeed_load", 100, "%")
-            for (rank in 0..3) {
-                if ("KT_UP$rank" in conf) f.number(this, "KT_UP$rank", "簇 $rank 升频", 20000, "µs")
-                if ("KT_DN$rank" in conf) f.number(this, "KT_DN$rank", "簇 $rank 降频", 20000, "µs")
-            }
-        }
-    }
+    if (mode == 3) kernelEditor(f,data.kernel)
     section("预设说明", if (!supported) "仅供参考" else "")
     card {
         row(this, labels[0], "WALT 与 sugov_ext 的升频间隔为 500 µs，保留原降频间隔。")
-        row(this, labels[1], "WALT 最低频簇为 750 µs，其余簇为 1000 µs；sugov_ext 为 1000 µs。")
+        row(this, labels[1], getString(R.string.kt_saver))
     }
 }
 

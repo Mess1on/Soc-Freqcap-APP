@@ -144,7 +144,7 @@
     <string name="ctrl_inactive">The daemon is stopped or paused. Check the connection.</string>
     <string name="ctrl_settling">Returning control to Android. You can edit now and save once handoff completes. This page refreshes automatically.</string>
     <string name="ctrl_suspended">Android controls this scene. Saved daily settings apply when conditions allow.</string>
-    <string name="group_enable">Enabling switches to Custom on save. The top-app group is unchanged.</string>
+    <string name="group_enable">Adjust task groups without changing the preset or top-app.</string>
     <string name="group_draft">Pending · The selected mode and cpuset setting will be saved together</string>
     <string name="group_offline">Turn off Offline prime cores under Frequency limits → Limits before enabling adaptive cpuset.</string>
     <string name="core_title">Core controls</string>
@@ -156,7 +156,7 @@
     <string name="core_group_unavailable">Adaptive cpuset cannot be switched here. Turn it off in kernel tuning first.</string>
     <string name="core_on">On</string>
     <string name="core_off">Off</string>
-    <string name="group_custom">Saved but only applied in Custom mode.</string>
+    <string name="group_custom">This older daemon requires Custom mode. Update it or disable cpuset manually.</string>
     <string name="group_pause">Paused until normal screen-on use resumes</string>
     <string name="group_blocked">Not applied: system restriction, external change or no narrower range needed</string>
     <string name="group_active">Groups narrowed · top-app unchanged</string>
@@ -164,4 +164,16 @@
     <string name="group_unsupported">Task group tuning is unavailable on this device</string>
     <string name="group_live">Live CPU ranges</string>
     <string name="ctrl_retry">Handoff in progress. Your draft is preserved. Save again shortly.</string>
+    <string name="kt_disabled">Enable kernel tuning first. The cpuset setting is retained while tuning is off.</string>
+    <string name="kt_help">Tune frequency intervals. Adaptive cpuset is independent of the preset.</string>
+    <string name="kt_live">Live values</string>
+    <string name="kt_up">%1$s ramp-up</string>
+    <string name="kt_down">%1$s ramp-down</string>
+    <string name="kt_wait">No readings available. Tap to refresh.</string>
+    <string name="kt_enter">0–%1$d %2$s. Leave blank for automatic.</string>
+    <string name="kt_range">Enter an integer from 0 to %1$d or leave blank</string>
+    <string name="kt_saved">Saved: %1$s</string>
+    <string name="kt_pending">Pending: %1$s</string>
+    <string name="kt_reset_pending">Pending: automatic</string>
+    <string name="kt_saver">WALT: 750 µs for little cores, 1000 µs for other cores. sugov_ext: 1000 µs.</string>
 </resources>

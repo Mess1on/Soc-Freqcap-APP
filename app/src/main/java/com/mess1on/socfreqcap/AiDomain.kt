@@ -113,7 +113,7 @@ internal fun MainActivity.domainGoalCard(s: StudioState) {
     }
 }
 
-private fun MainActivity.domainSnapshot(domain: TuneDomain): Pair<String, Map<String, Int>> {
+internal fun MainActivity.domainSnapshot(domain: TuneDomain): Pair<String, Map<String, Int>> {
     val raw = api("ai_domain_get", domain.key)
     val f = fields(raw)
     check(f["domain"] == domain.key) { "调节域不匹配，请刷新。" }
@@ -163,50 +163,44 @@ internal fun MainActivity.drawAiDomain(s: StudioState) {
             if (started && route == "ai" && studio === s && studioReady && !s.domainPending) readDomain(s)
         }
     }
-    section("调节范围", d.hint)
-    kinPair(TuneDomain.entries.map { it.text }, d.ordinal, !busy && !s.domainPending && s.domainRequest == null) { pick ->
-        val next = TuneDomain.entries[pick]
-        if (next != s.domain) {
-            s.domain = next
-            s.aiDomain = next
-            s.domainStamp = ""; s.domainRaw = emptyMap(); s.domainAt = 0
-            s.domainRequest = null; s.domainPending = false; s.domainAdvice = null
-            s.domainMessage = ""; s.domainEntry = null
-            render(false)
-            if (studioReady) readDomain(s)
+    // 页首保留当前配置参数：运行模式、刷新与已读到的参数放在同一张卡。
+    val mode = when (status["strat"]) { "1" -> "智能调度"; "0" -> "固定限频"; else -> "未确认" }
+    card {
+        row(this, "当前配置参数", when {
+            demo -> "演示数据，不会写入"
+            !active -> "请先连接并启动配套模块"
+            s.domainRaw.isEmpty() -> "未读取"
+            else -> "已读取"
+        }, "刷新", "refresh", enabled = studioReady && !busy && !s.domainPending && s.domainRequest == null) { readDomain(s) }
+        row(this, "运行模式", value = mode)
+        if (s.domainRaw.isEmpty()) bodyText(this, "读取后可查看${d.text}全部参数。", 13)
+        else {
+            val shown=s.domainRaw.entries.toList()
+            for ((k,v) in if(s.expanded)shown else shown.take(3)) row(this,domainLabel(k),value=domainDisplay(k,v))
+            if(shown.size>3)row(this,getString(if(s.expanded)R.string.ai_hide else R.string.ai_show),value=shown.size.toString(),icon="layers"){s.expanded=!s.expanded;render()}
         }
     }
-    card {
-        row(this, "当前参数", when {
-            s.domainRaw.isEmpty() -> "未读取"
-            else -> "${s.domainRaw.size} 项 · 已读取"
-        }, icon = "sliders", enabled = !busy && !s.domainPending && s.domainRequest == null) { readDomain(s) }
-        if (s.domainRaw.isEmpty()) bodyText(this, "读取后可查看${d.text}全部参数。", 13)
-        else for ((k, v) in s.domainRaw) row(this, domainLabel(k), value = domainDisplay(k, v))
-    }
+    aiServiceCard()
+    aiScopes(s)
+    note(d.hint)
+    aiPromptsInline(s)
     if (s.domainMessage.isNotBlank()) note(s.domainMessage)
-    domainGoalCard(s)
-    if (s.domainRaw.isEmpty()) {
+    if (s.domainAdvice!=null){
+        domainPreview(s)
+    } else if (s.domainRaw.isEmpty()) {
         button("读取${d.text}", studioReady && !busy && !s.domainPending) { readDomain(s) }
     } else if (s.domainRequest != null) {
         button(if (s.domainPending) "按原请求重试" else "查看待发送数据", !busy) { go("ai_domain_review", "发送前核对") }
     } else {
-        button("AI 调节", studioReady && !busy && !s.domainPending && guestUsage.canSend(false)) { domainSample(s) }
-        if (!guestUsage.canSend(false)) note("今日建议额度已用完。")
-        else note("先在本机采集负载，核对后再发送。建议需要预览并确认才会写入。")
+        button("AI 调节", studioReady && !busy && !s.domainPending && canAdvise(false)) { domainSample(s) }
+        if (!canAdvise(false)) note("今日建议额度已用完。")
+        else note(aiPrivacy("先在本机采集负载，核对后再发送。建议需要预览并确认才会写入。"))
     }
-    card {
-        row(this, "调节单个应用", "保留独立入口，不上传完整应用列表", "选择", "app",
-            enabled = studioReady && !busy && !s.domainPending) {
-            s.filter = ""; s.shown = 24; go("ai_pick", "选择应用")
-        }
-        row(this, "AI 调节额度", "免登录 · 北京时间零点重置", guestUsage.text(), "chart",
-            enabled = !busy, link = true) { go("quota", "AI 调节额度") }
-    }
+    domainExtras(s)
 }
 
 internal fun MainActivity.domainSample(s: StudioState) {
-    if (!studioReady || s !== studio || busy || s.domainPending || s.domainRequest != null || !guestUsage.canSend(false)) return
+    if (!studioReady || s !== studio || busy || s.domainPending || s.domainRequest != null || !canAdvise(false)) return
     val d = s.domain
     val raw = s.domainRaw
     if (raw.isEmpty()) return toast("请先读取${d.text}参数。")
@@ -220,7 +214,7 @@ internal fun MainActivity.domainSample(s: StudioState) {
         fetch("读取设备负载", {
             check(SystemClock.elapsedRealtime() - at in 0L until 300000L) { "基线已过期，请重新读取。" }
             val fresh = domainSnapshot(d)
-            check(fresh.second == raw) { "配置已变化，请重新读取。" }
+            check(fresh.first == s.domainStamp && fresh.second == raw) { "配置已变化，请重新读取。" }
             snap = fresh
             val ctxFields = fields(api("ai_context"))
             val device = domainDevice(ctxFields)
@@ -259,11 +253,11 @@ internal fun MainActivity.domainReview(s: StudioState) {
         for ((k, info) in studioMetrics) if (values.has(k)) row(this, info.first, value = values.get(k).toString() + info.second)
         row(this, "完整请求", "不包含安装随机标识", icon = "log") { showText("发送数据", payload.toString(2)) }
     }
-    note("发送至 AI 服务：${d.text}的全部当前参数、设备与负载快照。另附安装随机标识计额。建议不会自动写入。")
+    note(aiPrivacy("发送至 AI 服务：${d.text}的全部当前参数、设备与负载快照。另附安装随机标识计额。建议不会自动写入。"))
     if (s.domainMessage.isNotBlank()) note(s.domainMessage)
-    if (!guestUsage.canSend(s.domainPending)) note("今日额度已用完，北京时间 00:00 重置。")
-    button(if (s.domainPending) "按原请求重试" else "发送并生成建议", studioReady && guestUsage.canSend(s.domainPending)) {
-        if (!guestUsage.canSend(s.domainPending)) { render(); return@button }
+    if (!canAdvise(s.domainPending)) note("今日额度已用完，北京时间 00:00 重置。")
+    button(if (s.domainPending) "按原请求重试" else "发送并生成建议", studioReady && canAdvise(s.domainPending)) {
+        if (!canAdvise(s.domainPending)) { render(); return@button }
         val at = s.domainAt
         val stamp = s.domainStamp
         val before = s.domainRaw
@@ -273,7 +267,7 @@ internal fun MainActivity.domainReview(s: StudioState) {
             check(fresh.first == stamp && fresh.second == before) { "配置已变化，请重新读取。" }
             ""
         }) {
-            if (studio !== s || s.domainRequest != raw || s.domain != d || s.domainPending || !guestUsage.canSend(s.domainPending)) return@fetch
+            if (studio !== s || s.domainRequest != raw || s.domain != d || !started || route != "ai_domain_review" || !canAdvise(s.domainPending)) return@fetch
             s.domainPending = true
             guestTune(payload) { r ->
                 if (studio !== s || s.domainRequest != raw || s.domain != d) return@guestTune
@@ -283,7 +277,7 @@ internal fun MainActivity.domainReview(s: StudioState) {
                     s.domainMessage = guestError(code) + if (s.domainPending) " 重试沿用原请求。" else ""
                     if (s.domainPending) render() else { s.domainRequest = null; back() }
                 } else {
-                    val advice = runCatching { parseDomainAdvice(r, d, before) }.getOrNull()
+                    val advice = runCatching { parseDomainAdvice(r.getJSONObject("recommendation"), d, before) }.getOrNull()
                     s.domainRequest = null
                     s.domainPending = false
                     if (advice == null) {
@@ -292,7 +286,7 @@ internal fun MainActivity.domainReview(s: StudioState) {
                     } else {
                         s.domainAdvice = advice
                         s.domainMessage = ""
-                        go("ai_domain_preview", "调节预览")
+                        back()
                     }
                 }
             }
@@ -311,9 +305,7 @@ internal fun parseDomainAdvice(r: JSONObject, domain: TuneDomain, current: Map<S
     for (key in obj.keys()) {
         val range = allowed[key] ?: return null
         val value = obj.opt(key)
-        if (value !is Number) return null
-        val n = value.toInt()
-        if (value !is Int && value.toDouble() != n.toDouble()) return null
+        val n = value as? Int ?: return null
         if (n !in range || !domainValueOk(key, n)) return null
         val old = current[key] ?: return null
         if (n == old) continue
@@ -338,7 +330,7 @@ internal fun MainActivity.domainPreview(s: StudioState) {
     val d = s.aiDomain ?: s.domain
     val advice = s.domainAdvice ?: return note("预览无效，请返回重新采样。")
     val before = s.domainRaw
-    section(d.text, "${advice.changes.size} 项更改")
+    section(getString(R.string.ai_preview),d.text)
     card {
         bodyText(this, advice.summary)
         for ((k, next) in advice.changes) {
@@ -347,12 +339,14 @@ internal fun MainActivity.domainPreview(s: StudioState) {
         }
     }
     note("将写入 ${d.text}；实际生效仍受守护调度、温控和系统策略约束。")
-    button("确认并应用", studioReady) {
+    button(getString(R.string.ai_apply), studioReady) {
         ask("提交 ${advice.changes.size} 项更改？", "将写入 ${d.text}。参数在提交前发生变化会拒绝写入。", "应用") {
-            if (!started || !studioReady || route != "ai_domain_preview" || studio !== s || s.domain != d || s.domainAdvice !== advice) return@ask
+            if (!started || !studioReady || route !in setOf("ai_domain_preview","ai") || studio !== s || s.domain != d || s.domainAdvice !== advice) return@ask
             val stamp = s.domainStamp
             val old = s.domainRaw
             val at = s.domainAt
+            var updated:Fields?=null
+            var receipt:DomainUndo?=null
             s.domainAdvice = null
             s.domainRequest = null
             s.domainMessage = "已发起提交，结果未确认前请重新读取。"
@@ -366,15 +360,17 @@ internal fun MainActivity.domainPreview(s: StudioState) {
                 check(reply.lineSequence().any { it.trim() == "OK ${advice.changes.size}" }) { "保存结果未确认，请刷新核对。" }
                 val after = domainSnapshot(d)
                 for ((k, v) in advice.changes) check(after.second[k] == v) { "保存值未确认：$k" }
+                if(d!=TuneDomain.APP) updated=fields(api("conf_get"))
+                if(after.second==old+advice.changes)receipt=DomainUndo(d,after.first,after.second,old.filterKeys{it in advice.changes},SystemClock.elapsedRealtime())
                 ""
             }) {
-                if (d != TuneDomain.APP) conf = fields(api("conf_get"))
+                updated?.let{conf=it};s.lastDomain=receipt;undo=null
                 policyData.category = null
                 s.domainStamp = ""; s.domainRaw = emptyMap(); s.domainAt = 0; s.domainEntry = null
                 s.domainMessage = "${d.text}已应用 ${advice.changes.size} 项，回读一致。"
-                back()
+                if(route=="ai")render() else back()
             }
         }
     }
-    button("放弃建议", !busy, true) { s.domainAdvice = null; back() }
+    button("放弃建议", !busy, true) { s.domainAdvice = null; if(route=="ai")render() else back() }
 }

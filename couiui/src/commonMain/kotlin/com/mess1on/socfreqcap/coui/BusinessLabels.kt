@@ -17,6 +17,8 @@ internal fun localized(text: String): String {
     if (text.isEmpty() || text.length > 76) return text
     // Bounded dispatch keeps the exact-match functions small. Buckets are not identifiers.
     val upstream = when (text) {
+        "AI 后端" -> Res.string.biz_ai_backend
+        "项目内置免登录服务，不保存密钥" -> Res.string.biz_ai_builtin_guest
         "学习参数、智能策略、应用分类和性能配置" -> Res.string.kin_merge_summary
         "当前配置参数" -> Res.string.kin_merge_params
         "性能配置" -> Res.string.kin_merge_profile

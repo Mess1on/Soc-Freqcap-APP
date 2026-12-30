@@ -1600,4 +1600,6 @@
     <string name="biz_composite_import_configuration_submitted">Import configuration · Submitted</string>
     <string name="biz_composite_restore_defaults_submitted">Restore defaults · Submitted</string>
     <string name="biz_action_apply_changes">Apply changes</string>
+    <string name="biz_ai_backend">AI backend</string>
+    <string name="biz_ai_builtin_guest">Built-in guest service. No API key is stored.</string>
 </resources>

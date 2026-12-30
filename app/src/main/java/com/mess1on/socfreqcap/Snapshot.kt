@@ -177,8 +177,9 @@ internal data class Domain(
 ) {
     // khz is the node's Max readback, not its hardware peak or instantaneous clock.
     val limitText get() = "$amount / ${if (maxKHz > 0) String.format(Locale.ROOT, "%.0f", maxKHz / 1000.0) else "—"} MHz"
-    val limitAlert get() = result in listOf("floor", "locked", "rejected") ||
-        (source == "GPU" && targetKHz > 0 && khz > 0 && targetKHz != khz)
+    // A lower external ceiling or a transient handback is not a failed write.
+    val limitAlert get() = if (source == "GPU") result == "locked" || result == "rejected"
+        else result in listOf("floor", "locked", "rejected")
     val cpuMHz get() = listOf(khz,minKHz,curKHz).map { formatFrequencyMHz(it,FrequencyKind.CPU) }
     val pct get()= if(khz<=0 || maxKHz<=0) 0f else (khz.toFloat()/maxKHz).coerceIn(0f,1f)
     val amount get()= if(khz<=0) "—" else String.format(Locale.ROOT,"%.0f",khz/1000.0)
@@ -242,16 +243,24 @@ internal fun Fields.domains():List<Domain> {
         else Domain(name,number("cpucur_$i"),number(k),"policy$i")
     }.sortedByDescending{it.maxKHz}
     val readback = gpuReadback()
-    val gpu=readback.actualHz
-    val live = readback.result != "inactive"
-    val actual = if(live) (gpu?:0)/1000 else 0L
-    val target = if(live) (readback.targetHz ?: 0L)/1000 else 0L
-    return if(number("gpu_max")>0) cpu+Domain(
-        "GPU", actual, number("gpu_max")/1000, "GPU", target,
-        actualKnown = live && readback.confirmed,
-        result = readback.result,
-        competitor = readback.competitor
-    ) else cpu
+    val peak=number("gpu_max")
+    if (peak !in 1_000_000L..10_000_000_000L) return cpu
+    // The scalar gpu_cap is a projected goal, NOT a node measurement. Never
+    // display the peak, an old receipt or the current clock as a substitute.
+    val measured=if (containsKey("gpu_limit_hz")) {
+        number("gpu_limit_hz").takeIf { this["gpu_ok"]=="1" && this["gpu_unit"]=="Hz" &&
+            it in 1_000_000L..peak && it.toString()==this["gpu_limit_hz"] }
+    } else readback.actualHz?.takeIf { readback.result!="inactive" && it in 1_000_000L..peak }
+    val relevant=readback.result!="inactive" && (!containsKey("health_state") || this["health_state"]=="fresh")
+    val agrees=measured!=null && measured==readback.actualHz
+    return cpu+Domain("GPU", (measured ?: 0L)/1000, peak/1000, "GPU",
+        if(relevant)(readback.targetHz ?: 0L)/1000 else 0L,
+        actualKnown=relevant && agrees && readback.confirmed,
+        result=when {
+            !relevant -> "inactive"
+            readback.result=="matched" && !agrees -> "unconfirmed"
+            else -> readback.result
+        }, competitor=readback.competitor)
 }
 /** Keep chart samples in kHz. On R2/R3 only policy Cur is live, never Max or Goal. */
 internal fun Fields.peakKHz():Long {

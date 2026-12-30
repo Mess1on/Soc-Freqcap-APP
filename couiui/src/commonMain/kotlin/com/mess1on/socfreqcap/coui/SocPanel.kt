@@ -104,6 +104,7 @@ fun SocPanel(
     COUITheme(controller = theme) {
         CompositionLocalProvider(
             LocalCouiBlurEnabled provides material,
+            LocalTabMotion provides appearance.canAnimate,
             LocalCOUIMaterialEffectEnabled provides material,
         ) {
             NavDisplay(
@@ -214,8 +215,7 @@ private fun ScreenPage(
         topBarBottomContent = {
             if (page.id == "threads" && page.rows.firstOrNull() is Segments) {
                 val tabs = page.rows.first() as Segments
-                TabRowWithContour(tabs = tabs.labels, selectedTabIndex = tabs.selected,
-                    onTabSelected = { if (!busy && tabs.enabled) tabs.select(it) }, minWidth = 0.dp,
+                ContourStrip(tabs, available = !busy,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 8.dp))
             }
             if (searchable) TopAppBarSearchBar(
