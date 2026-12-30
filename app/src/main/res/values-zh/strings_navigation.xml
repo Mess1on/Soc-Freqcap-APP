@@ -103,6 +103,8 @@
     <string name="ia_theme">主题设置</string>
     <string name="ia_theme_hint">界面风格、配色与动效</string>
     <string name="ia_device">设备与维护</string>
+    <string name="ia_hide_recent_task">隐藏最近任务卡片</string>
+    <string name="ia_hide_recent_task_hint">仍可从桌面进入，不会结束应用</string>
     <string name="ia_search">搜索调控项</string>
     <string name="ia_search_hint">输入功能名称或关键词</string>
     <string name="ia_smart_only">只读 · 在「调控 → 调度模式」切换到智能调度后可调整</string>

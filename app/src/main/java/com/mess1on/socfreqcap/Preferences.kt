@@ -95,7 +95,7 @@ private fun MainActivity.accessPage(){
         }
         toggle(this,"窗口复核节流","减少不必要的前台轮询",conf["PROBE_CADENCE"]=="1",ready && "PROBE_CADENCE" in conf){save(mapOf("PROBE_CADENCE" to if(it)"1" else "0"))}
     }
-    note(if(BuildConfig.SOC_PREVIEW)"独立包不注册第二套游戏识别服务，不影响原版的授权。" else "服务仅使用窗口包名、范围与焦点等信号，不采集界面文字。开启后会隐藏最近任务卡片，仍可从桌面进入。")
+    note(if(BuildConfig.SOC_PREVIEW)"独立包不注册第二套游戏识别服务，不影响原版的授权。" else "服务仅使用窗口包名、范围与焦点等信号，不采集界面文字。由设备与维护中的显式开关控制最近任务卡片，仍可从桌面进入。")
 }
 private fun MainActivity.manage(){
     val s=status;val paused=s["paused"]=="1";val safe=s["safemode"]=="1"
@@ -186,6 +186,11 @@ internal fun MainActivity.drawSettings(destination: String){
             section(getString(R.string.ia_device))
             card {
                 row(this,"游戏识别",icon="shield", link = true){go("access","游戏识别")}
+                toggle(this,getString(R.string.ia_hide_recent_task),getString(R.string.ia_hide_recent_task_hint),prefs.getBoolean("hideRecentTask",false),true,icon="eye") { hidden ->
+                    prefs.edit().putBoolean("hideRecentTask",hidden).apply()
+                    applyRecentTaskVisibility(hidden)
+                    GameWatchService.syncPanelRecents(this@drawSettings)
+                }
                 row(this,"守护与配置","运行控制、备份和恢复",icon=if(coui)"power" else "sliders", link = true){go("manage","守护与配置")}
                 row(this,getString(R.string.ia_logs),icon="log",link=true){go("logs",getString(R.string.ia_logs))}
             }

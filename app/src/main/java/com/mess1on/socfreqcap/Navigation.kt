@@ -28,6 +28,13 @@ internal class Navigation {
     val args get() = current.param
     val step get() = route in steps || (route == "quota" && current.name != "quota")
     val backWithinPage get() = step || route in setOf("cfg_state", "cfg_fixed_scene", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
+    /** Pure lookup: a drag or cancellation must never mutate the current editor. */
+    val backTarget: String? get() = when {
+        route == "cfg_fixed_scene" -> "cfg_limits"
+        backWithinPage -> current.name
+        stack.size > 1 -> stack.first().route
+        else -> null
+    }
 
     fun open(name: String, title: String = "", arg: String = "", position: Int = 0): Boolean {
         val studio = current.name == "ai" || current.name == "ai_kin"
@@ -78,10 +85,7 @@ internal class Navigation {
         when {
             backWithinPage -> {
                 if (!step) current.param = ""
-                current.pane = when (route) {
-                    "cfg_fixed_scene" -> "cfg_limits"
-                    else -> ""
-                }
+                current.pane = backTarget.takeUnless { it == current.name }.orEmpty()
             }
             stack.size == 2 -> stack.removeAt(1)
             else -> return false

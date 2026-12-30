@@ -31,6 +31,15 @@ internal fun MainActivity.globalPage() {
     if (status["r4_charge"] == "1" && "CHG_UNCAP" in conf) card {
         f.flag(this, "CHG_UNCAP", getString(R.string.charge_release), getString(R.string.charge_hint), 1)
     }
+    section("场景保护")
+    card {
+        val keepCaps = f.value("SCREEN_POLICY", "cap") != "uncap"
+        toggle(this, "熄屏保持封顶", "关闭后交还系统", keepCaps,
+            f.canEdit && "SCREEN_POLICY" in conf) { on ->
+            f.put("SCREEN_POLICY", if (on) "cap" else "uncap", "cap")
+            render()
+        }
+    }
     if (smart) {
         section("低电保护", "仅智能调度")
         card {

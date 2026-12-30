@@ -48,12 +48,14 @@ internal fun MainActivity.loadThreadManager() {
     }
 }
 
+internal fun PolicyState.hasThreadDraft() =
+    ruleBook?.let { it.dirty || it.editing || manager.text.dirty(it) } == true ||
+        manager.profile.dirty || drafts["thread-tuning"]?.isNotEmpty() == true
+
 internal fun MainActivity.reloadThreadManager() {
     val data = policyData
     val b = data.ruleBook
-    val hasDraft = b?.let { it.dirty || it.editing || data.manager.text.dirty(it) } == true ||
-        data.manager.profile.dirty || data.drafts["thread-tuning"]?.isNotEmpty() == true
-    if (hasDraft) ask(getString(R.string.tr_discard), getString(R.string.tr_discard_hint), getString(R.string.tr_reload)) {
+    if (data.hasThreadDraft()) ask(getString(R.string.tr_discard), getString(R.string.tr_discard_hint), getString(R.string.tr_reload)) {
         if (data.ruleBook === b) {
             data.drafts["thread-tuning"]?.clear(); data.manager.text.reset(); data.manager.leaveSelection()
             data.manager.profile.discard()

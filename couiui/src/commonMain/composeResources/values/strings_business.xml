@@ -1043,7 +1043,9 @@
     <string name="biz_preferences_limit_window_rechecks">Limit window rechecks</string>
     <string name="biz_preferences_reduce_unnecessary_foreground_polling">Reduce unnecessary foreground polling</string>
     <string name="biz_preferences_the_standalone_package_does_not_register_a">The standalone package does not register a second game detection service or affect existing permissions.</string>
-    <string name="biz_preferences_the_service_uses_window_package_names_bounds">The service uses window package names, bounds and focus, not screen text. Enabling it hides this app from Recents. You can still open it from the launcher.</string>
+    <string name="biz_preferences_the_service_uses_window_package_names_bounds">The service uses window package names, bounds and focus, not screen text. The explicit setting hides this app from Recents. You can still open it from the launcher.</string>
+    <string name="biz_preferences_hide_recent_task">Hide recent task card</string>
+    <string name="biz_preferences_hide_recent_task_hint">Remain available from the launcher without closing the app</string>
     <string name="biz_preferences_runtime_status">Runtime status</string>
     <string name="biz_preferences_module_location">Module location</string>
     <string name="biz_preferences_check_again">Check again</string>

@@ -50,9 +50,6 @@ internal fun MainActivity.limitsPage() {
     sceneEditor(false)
     section("场景保护")
     card {
-        toggle(this,"熄屏保持封顶","关闭后交还系统",f.value("SCREEN_POLICY","cap")!="uncap",f.canEdit && "SCREEN_POLICY" in conf){
-            f.put("SCREEN_POLICY",if(it)"cap" else "uncap","cap");render()
-        }
         if(restrictedCpu)row(this,"游戏与满血应用",if(status.r4Fas())"撤回日常上限，FAS 参与游戏时由其接管" else if(downOnlyCpu)"仅撤回模块持有的 CPU / GPU 上限" else "撤回日常 GPU 上限，交还系统调度",icon="game")
         else row(this,"名单游戏","默认撤回日常限频，保留温控",value = "游戏名单",icon="game",link=true) { go("fas", getString(R.string.ia_fas)) }
     }

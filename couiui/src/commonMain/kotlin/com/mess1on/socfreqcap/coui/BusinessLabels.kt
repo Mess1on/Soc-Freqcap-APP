@@ -17,6 +17,9 @@ internal fun localized(text: String): String {
     if (text.isEmpty() || text.length > 76) return text
     // Bounded dispatch keeps the exact-match functions small. Buckets are not identifiers.
     val upstream = when (text) {
+        "服务仅使用窗口包名、范围与焦点等信号，不采集界面文字。由设备与维护中的显式开关控制最近任务卡片，仍可从桌面进入。" -> Res.string.biz_preferences_the_service_uses_window_package_names_bounds
+        "隐藏最近任务卡片" -> Res.string.biz_preferences_hide_recent_task
+        "仍可从桌面进入，不会结束应用" -> Res.string.biz_preferences_hide_recent_task_hint
         "AI 后端" -> Res.string.biz_ai_backend
         "项目内置免登录服务，不保存密钥" -> Res.string.biz_ai_builtin_guest
         "学习参数、智能策略、应用分类和性能配置" -> Res.string.kin_merge_summary
@@ -1772,8 +1775,6 @@ private fun label29(text: String): StringResource? = when (text) {
     "提交AI 建议 · 阅读？" -> Res.string.biz_composite_submit_ai_suggestions_reading
     "提交AI 建议 · 音乐？" -> Res.string.biz_composite_submit_ai_suggestions_music
     "操作超时，结果未确认，请重新读取" -> Res.string.biz_main_activity_operation_timed_out_result_unconfirmed_reload_the
-    "服务仅使用窗口包名、范围与焦点等信号，不采集界面文字。开启后会隐藏最近任务卡片，仍可从桌面进入。" ->
-        Res.string.biz_preferences_the_service_uses_window_package_names_bounds
     "未收到完整的模块检查结果，请重新检查。" -> Res.string.biz_module_backend_incomplete_module_check_check_again
     "每行一项 KEY=VALUE" -> Res.string.biz_preferences_one_key_value_per_line
     "永久白名单" -> Res.string.biz_apps_book_permanent_allowlist

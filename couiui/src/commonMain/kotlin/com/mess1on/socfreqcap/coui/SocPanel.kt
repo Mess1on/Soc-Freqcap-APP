@@ -190,10 +190,13 @@ private fun ScreenPage(
         if (results.isScrollInProgress) focus.clearFocus()
     }
     LaunchedEffect(query) { if (searching) results.scrollToItem(0) }
-    // An in-page step consumes back before NavDisplay starts sliding the owner off screen.
+    // Only intercept confirmation guards and directly restored panes with no retained
+    // owner. NavDisplay animates normal returns. Root tabs belong to the system.
     PredictiveBackHandler(
         enabled = active && page.backWithinPage && !searching && panel == null && !busy,
-        onProgress = { events -> events.collect { } }, onCommit = page.onBack, onCancel = {},
+        onProgress = { events -> events.collect { } },
+        onCommit = page.onBack,
+        onCancel = {},
     )
     val showBar = page.root && !searching
     CouiPageScaffold(

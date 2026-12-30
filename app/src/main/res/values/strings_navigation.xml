@@ -103,6 +103,8 @@
     <string name="ia_theme">Theme settings</string>
     <string name="ia_theme_hint">Style, colors and motion</string>
     <string name="ia_device">Device &amp; maintenance</string>
+    <string name="ia_hide_recent_task">Hide recent task card</string>
+    <string name="ia_hide_recent_task_hint">Remain available from the launcher without closing the app</string>
     <string name="ia_search">Search controls</string>
     <string name="ia_search_hint">Enter a feature name or keyword</string>
     <string name="ia_smart_only">Read only. Enable smart scheduling in Tune → Scheduling mode.</string>

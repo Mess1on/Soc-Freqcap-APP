@@ -6,6 +6,56 @@ import org.junit.Test
 import kotlin.math.roundToInt
 
 class TabsTest {
+    @Test fun rootTabsDelegateBackToAndroidEvenAfterDetailPop() {
+        val nav = Navigation()
+        for (tab in mainTabs) {
+            nav.open(tab.route)
+            assertNull(nav.backTarget)
+            assertFalse(nav.back())
+            assertEquals(tab.route, nav.route)
+            nav.open("global")
+            assertEquals(tab.route, nav.backTarget)
+            assertTrue(nav.back())
+            assertEquals(tab.route, nav.route)
+            assertNull(nav.backTarget)
+        }
+    }
+
+    @Test fun previewTravelsPastHalfWidthAndCanReverseBeforeCommit() {
+        for (width in listOf(720, 1080, 1440, 2560)) {
+            fun progress(fraction: Float) = edgeProgress(width * fraction + 16f, 16, width)
+            assertEquals(0f, progress(0f), 0f)
+            assertTrue(progress(.50f) > .5f)
+            assertTrue(progress(.70f) > progress(.50f))
+            assertEquals(1f, progress(.90f), 0f)
+            assertEquals(1f, progress(1f), 0f)
+            assertTrue(progress(.10f) < .2f)
+            assertEquals(0f, progress(-.1f), 0f)
+        }
+    }
+
+    @Test fun predictiveTargetDoesNotPopUntilCommit() {
+        val nav = Navigation()
+        assertNull(nav.backTarget)
+        nav.open("features")
+        assertNull(nav.backTarget)
+        nav.open("cfg_limits", position = 87)
+        nav.open("cfg_fixed_scene", arg = "VIDEO", position = 94)
+        val before = nav.history.map { it.copy() }
+        repeat(12) { assertEquals("cfg_limits", nav.backTarget) }
+        assertEquals(before, nav.history)
+        assertTrue(nav.back())
+        assertEquals("cfg_limits", nav.route)
+        assertEquals("features", nav.backTarget)
+        nav.open("sleep")
+        nav.open("white")
+        assertEquals("sleep", nav.backTarget)
+        assertTrue(nav.back())
+        assertEquals("apps", nav.backTarget)
+        assertTrue(nav.back())
+        assertNull(nav.backTarget)
+    }
+
     @Test fun couiOutlineAndFillKeepTheSameGeometry() {
         val items = com.mess1on.socfreqcap.coui.NavGlyphs.items
         assertEquals(mainTabs.size, items.size)

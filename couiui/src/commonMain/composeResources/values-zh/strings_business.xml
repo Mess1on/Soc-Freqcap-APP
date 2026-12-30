@@ -1043,7 +1043,9 @@
     <string name="biz_preferences_limit_window_rechecks">窗口复核节流</string>
     <string name="biz_preferences_reduce_unnecessary_foreground_polling">减少不必要的前台轮询</string>
     <string name="biz_preferences_the_standalone_package_does_not_register_a">独立包不注册第二套游戏识别服务，不影响原版的授权。</string>
-    <string name="biz_preferences_the_service_uses_window_package_names_bounds">服务仅使用窗口包名、范围与焦点等信号，不采集界面文字。开启后会隐藏最近任务卡片，仍可从桌面进入。</string>
+    <string name="biz_preferences_the_service_uses_window_package_names_bounds">服务仅使用窗口包名、范围与焦点等信号，不采集界面文字。由设备与维护中的显式开关控制最近任务卡片，仍可从桌面进入。</string>
+    <string name="biz_preferences_hide_recent_task">隐藏最近任务卡片</string>
+    <string name="biz_preferences_hide_recent_task_hint">仍可从桌面进入，不会结束应用</string>
     <string name="biz_preferences_runtime_status">运行状态</string>
     <string name="biz_preferences_module_location">模块位置</string>
     <string name="biz_preferences_check_again">重新检测</string>

@@ -4,7 +4,6 @@ package com.mess1on.socfreqcap
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.activity.addCallback
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.*
@@ -37,10 +36,12 @@ internal class MainActivity:ComponentActivity(){
         chrome()
     }
     private fun mount(position: Int = 0) {
+        backPreview.clear()
+        edgeBack.cancel()
         couiHost = null
         refreshReadings = null
         if (coui) {
-            // 原生业务声明块仍以 LinearLayout 作接收者，不将它挂到界面上。
+            // COUI NavDisplay owns predictive back through NavigationEventDispatcher.
             page = column()
             val host = CouiHost(this)
             couiHost = host
@@ -50,6 +51,29 @@ internal class MainActivity:ComponentActivity(){
         }
         render(false, position)
     }
+
+    private val backPreview = LiquidBack(this)
+    private val edgeBack by lazy { EdgeBack(this) }
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean =
+        edgeBack.dispatch(event) || super.dispatchTouchEvent(event)
+
+    internal fun cancelChildTouch(event: MotionEvent) { super.dispatchTouchEvent(event) }
+    internal val localBackGuard get() = when (route) {
+        "wallpaper" -> paper.changed || paper.busyLabel.isNotEmpty()
+        "cover" -> cover.changed || cover.busy
+        "threads" -> policyData.run { manager.tab != "threads" || hasThreadDraft() }
+        else -> false
+    }
+    internal val previewTarget get() = if (localBackGuard) null else navigation.backTarget
+
+    internal fun syncBack() {
+        // Root tabs leave back-to-home to Android; only details and panes consume back.
+        backPreview.isEnabled = !coui && navigation.backTarget != null
+        edgeBack.update(started && hasWindowFocus() && motion && navigation.backTarget != null &&
+            !busy && couiHost?.showing != true)
+    }
+
     private fun position() = if (!coui && ::scroll.isInitialized) scroll.position else 0
     val prefs:SharedPreferences by lazy {
         // Keep existing preview preferences across in-place updates.
@@ -81,6 +105,7 @@ internal class MainActivity:ComponentActivity(){
     fun applyMotion(enabled:Boolean){
         prefs.edit().putBoolean("motion",enabled).apply()
         syncMotion()
+        syncBack()
     }
     var style=StyleSpec.load(null,false,0,true,false)
         private set
@@ -96,6 +121,36 @@ internal class MainActivity:ComponentActivity(){
     val route get() = navigation.route
     val args get() = navigation.args
     val backWithinPage get() = navigation.backWithinPage
+    override fun onCreate(state:Bundle?){
+        super.onCreate(state)
+        onBackPressedDispatcher.addCallback(this, backPreview)
+        window.decorView.viewTreeObserver.addOnGlobalLayoutListener {
+            if (started && !isDestroyed) syncBack()
+        }
+        paper=BackgroundEditor(this)
+        appIcons=AppIcons(this, isLowRam())
+        prepareTheme();chrome()
+        demo=BuildConfig.SOC_PREVIEW && !prefs.getBoolean("connect",false)
+        if(demo)demoSample()
+        val initial = when {
+            state?.getBoolean("paper.pick") == true || state?.getBoolean("paper.editor") == true -> "about"
+            state?.getString("nav.route") == "white" -> "sleep"
+            else -> state?.getString("nav.root")
+        }
+        if (initial != null) navigation.open(initial)
+        mount()
+        if (state != null && !paper.restoreEditor(state)) {
+            val name = state.getString("nav.route")
+            if (name != null) {
+                // Never restore a sampled payload or pending write after process death.
+                val target = restoredRoute(name)
+                go(target, "", state.getString("nav.arg").orEmpty())
+            }
+        }
+        paper.restore()
+        cover.restore(state?.getBoolean("cover.pick") == true)
+        if(!demo)connect()
+    }
     val screenTitle: String get() {
         val page = history.last()
         if (history.size == 1) return tabTitle(index)
@@ -172,33 +227,18 @@ internal class MainActivity:ComponentActivity(){
     val main=Handler(Looper.getMainLooper())
     val tick=object:Runnable{override fun run(){if(started&&!isFinishing&&!isDestroyed){poll();main.postDelayed(this,3000)}}}
 
-    override fun onCreate(state:Bundle?){
-        super.onCreate(state)
-        onBackPressedDispatcher.addCallback(this) { back() }
-        paper=BackgroundEditor(this)
-        appIcons=AppIcons(this, isLowRam())
-        prepareTheme();chrome()
-        demo=BuildConfig.SOC_PREVIEW && !prefs.getBoolean("connect",false)
-        if(demo)demoSample()
-        val initial = when {
-            state?.getBoolean("paper.pick") == true || state?.getBoolean("paper.editor") == true -> "about"
-            state?.getString("nav.route") == "white" -> "sleep"
-            else -> state?.getString("nav.root")
-        }
-        if (initial != null) navigation.open(initial)
-        mount()
-        if (state != null && !paper.restoreEditor(state)) {
-            val name = state.getString("nav.route")
-            if (name != null) {
-                // Never restore a review, a sampled payload or a pending write after process death.
-                val target = restoredRoute(name)
-                go(target, "", state.getString("nav.arg").orEmpty())
-            }
-        }
-        paper.restore()
-        cover.restore(state?.getBoolean("cover.pick") == true)
-        if(!demo)connect()
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (started) syncBack()
     }
+
+    internal fun applyRecentTaskVisibility(hidden: Boolean = prefs.getBoolean("hideRecentTask", false)): Boolean =
+        runCatching {
+            getSystemService(android.app.ActivityManager::class.java)?.appTasks?.firstOrNull()
+                ?.setExcludeFromRecents(hidden) ?: error("当前任务不可用")
+            true
+        }.getOrDefault(false)
+
     override fun onConfigurationChanged(c:Configuration){super.onConfigurationChanged(c);redress()}
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("nav.root", history.first().name)
@@ -217,16 +257,19 @@ internal class MainActivity:ComponentActivity(){
     }
     override fun onResume(){
         super.onResume();syncMotion();couiHost?.refresh();started=true
+        syncBack()
         if(route=="access")render()
         // R4/R3 能力在守护重启或模块交接后会变化；不能复用进程创建时的旧快照。
         // 回到 App 时重新读取 status/conf，避免“守护未开放”长期灰掉实际可用开关。
         if(!demo && !busy) {
             if(connected) refreshConnected() else connect()
         }
-        GameWatchService.syncPanelRecents(this);main.removeCallbacks(tick);main.postDelayed(tick,900)
+        applyRecentTaskVisibility();GameWatchService.syncPanelRecents(this);main.removeCallbacks(tick);main.postDelayed(tick,900)
     }
     override fun onPause(){
         started=false;main.removeCallbacks(tick)
+        edgeBack.update(false)
+        backPreview.clear()
         if(!coui){stopEntrance();dock.settle(index)}
         super.onPause()
     }
@@ -271,6 +314,7 @@ internal class MainActivity:ComponentActivity(){
     fun isLowRam()=(getSystemService(ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice==true
     private fun chrome(){
         protectBars()
+        if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
         if(Build.VERSION.SDK_INT>=29)window.isNavigationBarContrastEnforced=false
         var flags=View.SYSTEM_UI_FLAG_LAYOUT_STABLE or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         if(!dark)flags=flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or if(Build.VERSION.SDK_INT>=26)View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR else 0
@@ -296,8 +340,12 @@ internal class MainActivity:ComponentActivity(){
         busyView=label("",14f,ink,true).apply{visibility=View.GONE;gravity=Gravity.CENTER;setPadding(dp(18),dp(10),dp(18),dp(10));background=round(surface,20);elevation=dp(8).toFloat()}
         container.addView(busyView,FrameLayout.LayoutParams(-2,-2,Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply{topMargin=dp(9)})
         container.setOnApplyWindowInsetsListener { v,i ->
-            insetTop=i.systemWindowInsetTop; insetBottom=i.systemWindowInsetBottom
-            v.setPadding(i.systemWindowInsetLeft,insetTop,i.systemWindowInsetRight,0)
+            val bars = if (Build.VERSION.SDK_INT >= 30) i.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+            ) else null
+            insetTop = bars?.top ?: i.systemWindowInsetTop
+            insetBottom = bars?.bottom ?: i.systemWindowInsetBottom
+            v.setPadding(bars?.left ?: i.systemWindowInsetLeft, insetTop, bars?.right ?: i.systemWindowInsetRight, 0)
             positionBars(); i
         }
         container.addOnLayoutChangeListener { v,l,_,r,_,oldLeft,_,oldRight,_ ->
@@ -367,11 +415,15 @@ internal class MainActivity:ComponentActivity(){
         val from = index
         val primary = history.size == 1
         val oldPage = history.last()
+        val source = route
         val y = position()
         val target = if (name == "smart_settings") {
             if (restrictedCpu) "cfg_temp" else "cfg_learn"
         } else name
         if (!navigation.open(target, title, arg, y)) return
+        if (!coui && motion && Build.VERSION.SDK_INT >= 34) {
+            backPreview.remember(source, navigation.backTarget)
+        }
         if (route == "cover") cover.enter()
         if (primary) offsets[from] = y
         val samePage = history.last() === oldPage
@@ -387,13 +439,14 @@ internal class MainActivity:ComponentActivity(){
         if(paper.interceptBack() || cover.interceptBack())return
         if (route == "threads" && interceptRuleBack()) return
         val page = history.last()
-        when {
-            navigation.back() -> move(history.last().y, if (history.last() === page) 0 else -1)
-            index!=0 -> tab(0)
-            else -> finish()
-        }
+        if (navigation.back()) {
+            backPreview.popped(route)
+            move(history.last().y, if (history.last() === page || backPreview.committing) 0 else -1)
+        } else if (Build.VERSION.SDK_INT >= 31) moveTaskToBack(true) else finish()
     }
     private fun move(y:Int,delta:Int){
+        edgeBack.cancel()
+        backPreview.reset()
         epoch++;modal?.dismiss();couiHost?.dismiss()
         deferredLogs=route=="logs" && ready && busy
         if(coui)render(false) else {
@@ -421,6 +474,7 @@ internal class MainActivity:ComponentActivity(){
     }
     fun render(keep:Boolean=true,position:Int=0,direction:Int=0){
         if(isFinishing||isDestroyed)return
+        syncBack()
         if (!coui && keep && sliderGate.defer()) return
         sliderGate.consume()
         refreshReadings=null
@@ -508,6 +562,7 @@ internal class MainActivity:ComponentActivity(){
     private fun showBusy(label:String?){
         taskLabel=label
         pending=label!=null
+        syncBack()
         val host=couiHost
         if(host!=null)host.refresh() else {
             busyView.text=label.orEmpty();busyView.visibility=if(label==null)View.GONE else View.VISIBLE

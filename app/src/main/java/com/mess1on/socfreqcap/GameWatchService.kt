@@ -59,8 +59,9 @@ class GameWatchService : AccessibilityService() {
         /** 只改变控制面板在最近任务中的可见性，不结束任务，也不干预系统绑定。 */
         fun syncPanelRecents(c: Context) {
             if (BuildConfig.SOC_PREVIEW) return
-            // 发起设置跳转后界面可能一直留在后台。临时断连不等于撤销授权。
-            val hide = authorization(c) ?: return
+            // 无障碍授权只是前台识别能力；是否隐藏最近任务卡片由设备与维护中的显式开关决定。
+            val hide = c.getSharedPreferences("soc-ui", Context.MODE_PRIVATE)
+                .getBoolean("hideRecentTask", false)
             val panel = ComponentName(c, MainActivity::class.java)
             try {
                 val manager = c.getSystemService(ActivityManager::class.java) ?: return

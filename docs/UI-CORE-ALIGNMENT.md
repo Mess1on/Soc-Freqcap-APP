@@ -57,12 +57,14 @@ FSM_SKIN_HI/LO / FSM_ADPF_HI / FSM_HR_SOFT / FSM_HR_HARD
 
 `Tabs.kt` 定义底栏和单列目录。`Navigation.kt` 维护根页和至多一个详情页；`MainActivity` 的液态玻璃和 `CouiHost` 的 `NavDisplay` 读取这份历史。详情之间跳转替换当前详情，返回到来源底栏，不额外压栈。页内选择和确认不算详情页。
 
+概览、调控、应用、我的四个根页没有应用内返回目标，交由系统返回桌面或来源任务，不切换底栏。搜索、弹层、页内步骤和未保存确认优先处理。详情页随手势可完整露出上一页；取消不改变导航和草稿，提交只退一级。
+
 | 底栏 | 入口与归属 |
 |---|---|
 | 概览 `home` | 实时读数、使用场景与状态只读；点击相应卡片前往唯一编辑页。受限核心不显示芯片预设。 |
 | 调控 `features` | 单列四组。AI 调节独立首卡（包括未连接和预览），接调度模式、全局配置；限频模式含限频策略、辅助调速器、FAS、线程分配和内核参数调优；智能模式含监控、策略、设置、分类和画像；其他保留后台与休眠、统计。应用策略从底栏「应用」进入，守护与配置、诊断与日志从「我的」进入。上限明细仅从概览的「策略与读回明细」进入；频率域和调度模式在概览只展示。 |
 | 应用 `apps` | 「应用 / 休眠」页内分段。应用负责归类；休眠负责深睡、巡检，白名单 `white` 是其唯一详情。 |
-| 我的 `about` | 主题设置、自定义背景、游戏识别、守护与配置、诊断与日志、版本与支持；背景选择器恢复固定为 `about → wallpaper`。 |
+| 我的 `about` | 主题设置、自定义背景、游戏识别、隐藏最近任务卡片（仅 App 偏好）、守护与配置、诊断与日志、版本与支持；背景选择器恢复固定为 `about → wallpaper`。 |
 
 ### 旧路由和返回
 
@@ -84,9 +86,9 @@ FSM_SKIN_HI/LO / FSM_ADPF_HI / FSM_HR_SOFT / FSM_HR_HARD
 |---|---|
 | 调度模式 `policy` | `STRATEGY`；预设本身仍按原协议切到 `cap` |
 | 辅助调速器 `limiter` | `LIMITER`、`LIMITER_APPS`、`LIMITER_SAMPLE` |
-| 全局配置 `global` | `AUTO_BATT`、`BATT_LOW`、`BATT_CRIT`、`BATT_CRIT_CUT`、`QUIET_NIGHT`、`QUIET_NIGHT_S/START/END`、`SYS_TUNE`、`BOOT_TRIM`、`BG_TRIM`、`BG_TRIM_INTERVAL` |
+| 全局配置 `global` | `SCREEN_POLICY`、`CHG_UNCAP`、`AUTO_BATT`、`BATT_LOW`、`BATT_CRIT`、`BATT_CRIT_CUT`、`QUIET_NIGHT`、`QUIET_NIGHT_S/START/END`、`SYS_TUNE`、`BOOT_TRIM`、`BG_TRIM`、`BG_TRIM_INTERVAL` |
 | 限频策略 `cfg_freq` · 频率上限 | `PERF_STRENGTH`、`CPU_PCT_BIG/MID2/MID/LITTLE`、`GPU_PCT`。整体强度和手动频点 / 百分比共用一个表单；仅对已映射域开放手动编辑。 |
-| 限频策略 · 场景与核心 | `SCREEN_POLICY`、`GPU_BOOST_OFF`、`BIG_OFFLINE`、`BIG_MIN`；CPU 下限由系统管理 |
+| 限频策略 · 场景与核心 | `GPU_BOOST_OFF`、`BIG_OFFLINE`、`BIG_MIN`；CPU 下限由系统管理 |
 | 线程分配 / 内核参数调优 | `THREAD_ALLOC`、`THREAD_ALLOC_GAME`、`THREAD_SCAN_SEC`、`THREAD_DELAY_SEC`、`THREAD_MAINT/IO/RENDER/WORK`；`KERNEL_TUNE`、`KT_CPUSET`、`KT_HISPEED`、`KT_UP*`、`KT_DN*` |
 | FAS 帧感调频 | `FAS_ENABLED`、`FAS_OBSERVE`、`FAS_MARGIN_60_X10`、`FAS_TARGET_PM`、`FAS_LOW_FPS`、`FAS_CORRECT`；`fas_game` 调整参与标记，不改游戏名单 |
 | 智能策略 `smart` | 六态 `FSM_CPU_<状态>_BIG/OTHER`、`FSM_GPU_<状态>` |

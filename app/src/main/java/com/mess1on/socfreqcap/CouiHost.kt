@@ -60,8 +60,8 @@ internal class CouiHost(private val ui: MainActivity) {
     }
 
     fun refresh() { state.value = read() }
-    fun show(panel: Panel) { dialog.value = panel }
-    fun dismiss() { dialog.value = null }
+    fun show(panel: Panel) { dialog.value = panel; ui.syncBack() }
+    fun dismiss() { dialog.value = null; ui.syncBack() }
     fun notifyUser(message: String) { feedback.value = ++serial to message }
     val showing get() = dialog.value != null
     fun emit(element: Element): Boolean {
@@ -86,17 +86,26 @@ internal class CouiHost(private val ui: MainActivity) {
 
     fun render() = with(ui) {
         refresh()
+        val previous = pages.value
         val stack = mutableListOf<PageModel>()
+        val parent = history.first()
         if (history.size > 1) {
-            // Switching to COUI on a detail page creates a new host with no retained root.
-            val parent = history.first()
-            stack += pages.value.firstOrNull { it.root && it.route == parent.route } ?: model(parent, true)
+            val root = previous.firstOrNull { it.root && it.route == parent.route } ?: model(parent, true)
+            if (root.route == "sleep" && root.id == "pane:sleep") {
+                previous.firstOrNull { it.route == "apps" && it.root }?.let { stack += it }
+            }
+            stack += root
         }
-        stack += model(history.last(), history.size == 1)
+        // Retain the actual owner for a pane, not a second interactive business stack.
+        // NavDisplay can then reveal the whole previous screen without firing its callbacks.
+        val owner = if (backWithinPage) previous.lastOrNull { it.route == previewTarget } else null
+        if (owner != null) stack += owner
+        val id = if (owner != null) "pane:$route" else if (history.size == 1) "root" else history.last().name
+        stack += model(history.last(), history.size == 1, id, owner != null)
         pages.value = stack
     }
 
-    private fun model(current: Screen, root: Boolean): PageModel = with(ui) {
+    private fun model(current: Screen, root: Boolean, id: String = "root", paneInStack: Boolean = false): PageModel = with(ui) {
         val route = current.route
         val content = collect {
             if (route !in listOf("home", "cover", "wallpaper", "theme", "features", "about", "support") && !ready) {
@@ -117,9 +126,10 @@ internal class CouiHost(private val ui: MainActivity) {
         val paper = pagePaper
         val from = epoch
         PageModel(
-            id = if (root) "root" else current.name, route = route, title = if (root) tabTitle(index) else screenTitle,
+            id = id, route = route, title = if (root) tabTitle(index) else screenTitle,
             tab = index, root = root, rows = content, tabLabels = mainTabs.indices.map { tabTitle(it) },
-            paneKey = "$route:${current.param}", backWithinPage = current === history.last() && backWithinPage,
+            paneKey = "$route:${current.param}", backWithinPage = current === history.last() &&
+                ((backWithinPage && !paneInStack) || localBackGuard),
             wallpaper = paper?.display?.asImageBitmap(), wallpaperAlpha = (paper?.style?.visible ?: 100) / 100f,
             focusX = ((paper?.style?.focusX ?: 50) - 50) / 50f,
             focusY = ((paper?.style?.focusY ?: 50) - 50) / 50f,
