@@ -79,6 +79,16 @@ internal fun domainValueOk(key: String, value: Int): Boolean {
     return true
 }
 
+// A device preset can be lower than the minimum a model may propose. Keep the
+// actual baseline for display and CAS. Never clamp it or grant another axis.
+internal fun domainBaselineOk(d:TuneDomain,key:String,value:Int):Boolean {
+    if(key !in domainRanges(d))return false
+    if(d==TuneDomain.LIMIT && (key=="GPU_PCT" || key.startsWith("CPU_PCT_")))return value in 1..100
+    return domainValueOk(key,value)
+}
+internal fun domainPromptValues(d:TuneDomain,raw:Map<String,Int>):Map<String,Int> =
+    raw.filter { (key,n)-> key in domainRanges(d) && domainValueOk(key,n) }
+
 internal fun domainDisplay(key: String, value: Int): String = when (key) {
     "SCREEN_POLICY", "GPU_BOOST_OFF", "BIG_MIN", "BIG_OFFLINE", "FSM_BOUNDS",
     "FSM_LEARN", "COOL_PERF", "CHARGE_SAVER" -> if (value == 1) "开启" else "关闭"
@@ -114,8 +124,11 @@ internal fun MainActivity.domainGoalCard(s: StudioState) {
 }
 
 internal fun MainActivity.domainSnapshot(domain: TuneDomain): Pair<String, Map<String, Int>> {
-    val raw = api("ai_domain_get", domain.key)
-    val f = fields(raw)
+    return parseDomainSnapshot(api("ai_domain_get", domain.key),domain)
+}
+
+internal fun parseDomainSnapshot(raw:String, domain:TuneDomain):Pair<String,Map<String,Int>> {
+    val f=studioFields(raw)
     check(f["domain"] == domain.key) { "调节域不匹配，请刷新。" }
     val stamp = f["stamp"].orEmpty()
     check(stamp.matches(Regex("[a-f0-9]{64}"))) { "参数指纹无效，请刷新。" }
@@ -124,7 +137,7 @@ internal fun MainActivity.domainSnapshot(domain: TuneDomain): Pair<String, Map<S
     for ((k, v) in f) if (k.startsWith("current_")) {
         val key = k.removePrefix("current_")
         val n = v.toIntOrNull()
-        check(allowed.containsKey(key) && n != null && domainValueOk(key, n)) { "参数不完整：$key" }
+        check(allowed.containsKey(key) && n != null && n.toString()==v && domainBaselineOk(domain,key,n)) { "参数不完整：$key" }
         values[key] = n
     }
     check(values.isNotEmpty()) { "未读取到${domain.text}参数" }
@@ -180,6 +193,7 @@ internal fun MainActivity.drawAiDomain(s: StudioState) {
             if(shown.size>3)row(this,getString(if(s.expanded)R.string.ai_hide else R.string.ai_show),value=shown.size.toString(),icon="layers"){s.expanded=!s.expanded;render()}
         }
     }
+    if (domainPromptValues(d,s.domainRaw).size<s.domainRaw.size) note(getString(R.string.ai_low_baseline))
     aiServiceCard()
     aiScopes(s)
     note(d.hint)
@@ -216,7 +230,7 @@ internal fun MainActivity.domainSample(s: StudioState) {
             val fresh = domainSnapshot(d)
             check(fresh.first == s.domainStamp && fresh.second == raw) { "配置已变化，请重新读取。" }
             snap = fresh
-            val ctxFields = fields(api("ai_context"))
+            val ctxFields = studioFields(api("ai_domain_context"))
             val device = domainDevice(ctxFields)
             val metrics = studioMetrics(api("ai_snapshot"), "")
             val telemetry = JSONObject()
@@ -225,7 +239,9 @@ internal fun MainActivity.domainSample(s: StudioState) {
                 telemetry.put(k, v)
             }
             val config = JSONObject()
-            for ((k, v) in raw) config.put(k, v)
+            val permitted=domainPromptValues(d,raw)
+            check(permitted.isNotEmpty()) { "当前参数没有可安全调节的项目。" }
+            for ((k, v) in permitted) config.put(k, v)
             request = JSONObject().put("requestId", UUID.randomUUID().toString().replace("-", ""))
                 .put("preference", s.preference()).put("goal", goal).put("domain", d.key)
                 .put("telemetry", telemetry)
@@ -253,7 +269,7 @@ internal fun MainActivity.domainReview(s: StudioState) {
         for ((k, info) in studioMetrics) if (values.has(k)) row(this, info.first, value = values.get(k).toString() + info.second)
         row(this, "完整请求", "不包含安装随机标识", icon = "log") { showText("发送数据", payload.toString(2)) }
     }
-    note(aiPrivacy("发送至 AI 服务：${d.text}的全部当前参数、设备与负载快照。另附安装随机标识计额。建议不会自动写入。"))
+    note(aiPrivacy("发送至 AI 服务：${d.text}的可调参数、设备与负载快照。另附安装随机标识计额。建议不会自动写入。"))
     if (s.domainMessage.isNotBlank()) note(s.domainMessage)
     if (!canAdvise(s.domainPending)) note("今日额度已用完，北京时间 00:00 重置。")
     button(if (s.domainPending) "按原请求重试" else "发送并生成建议", studioReady && canAdvise(s.domainPending)) {
@@ -307,7 +323,7 @@ internal fun parseDomainAdvice(r: JSONObject, domain: TuneDomain, current: Map<S
         val value = obj.opt(key)
         val n = value as? Int ?: return null
         if (n !in range || !domainValueOk(key, n)) return null
-        val old = current[key] ?: return null
+        val old = current[key]?.takeIf { domainValueOk(key,it) } ?: return null
         if (n == old) continue
         if (key == "FSM_BATTERY_BIAS" && kotlin.math.abs(n - old) > 500) return null
         changes[key] = n
@@ -339,7 +355,8 @@ internal fun MainActivity.domainPreview(s: StudioState) {
         }
     }
     note("将写入 ${d.text}；实际生效仍受守护调度、温控和系统策略约束。")
-    button(getString(R.string.ai_apply), studioReady) {
+    if(!active) note(getString(R.string.ai_owner_needed))
+    button(getString(R.string.ai_apply), studioReady && active) {
         ask("提交 ${advice.changes.size} 项更改？", "将写入 ${d.text}。参数在提交前发生变化会拒绝写入。", "应用") {
             if (!started || !studioReady || route !in setOf("ai_domain_preview","ai") || studio !== s || s.domain != d || s.domainAdvice !== advice) return@ask
             val stamp = s.domainStamp
@@ -354,6 +371,7 @@ internal fun MainActivity.domainPreview(s: StudioState) {
                 check(SystemClock.elapsedRealtime() - at in 0L until 300000L) { "快照已过期，请重新读取。" }
                 val fresh = domainSnapshot(d)
                 check(fresh.first == stamp && fresh.second == old) { "参数已变化，请重新读取。" }
+                api("ai_mode") // Recheck even when paired with an older module.
                 val words = mutableListOf("ai_domain_apply", d.key, stamp)
                 for ((k, v) in advice.changes) words.add("$k=${old.getValue(k)}:$v")
                 val reply = api(*words.toTypedArray())

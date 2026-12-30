@@ -59,4 +59,8 @@
     <string name="ai_local_info">这是本机建议，没有调用模型。</string>
     <string name="ai_retry_err">服务返回的建议不符合规则，没有写入。请重新生成。</string>
     <string name="ai_invalid_config">自定义服务配置不可用，请重新配置。</string>
+    <string name="ai_selected_model">正在使用自定义 API · %1$s</string>
+    <string name="ai_test_only">测试通过。测试不会切换服务，请点「保存并使用」使配置生效。</string>
+    <string name="ai_low_baseline">部分预设低于 AI 调节范围，保留原值，仅调整其他参数。</string>
+    <string name="ai_owner_needed">当前仅可预览。请确认守护运行并保持亮屏，再刷新应用。</string>
 </resources>

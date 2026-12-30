@@ -59,4 +59,8 @@
     <string name="ai_local_info">Local suggestion. No model was called.</string>
     <string name="ai_retry_err">The suggestion was invalid. Nothing was applied. Generate a new one.</string>
     <string name="ai_invalid_config">Custom provider unavailable. Check its settings.</string>
+    <string name="ai_selected_model">Custom API active · %1$s</string>
+    <string name="ai_test_only">Test passed. Tap Save and use to activate these settings.</string>
+    <string name="ai_low_baseline">Some preset values are below the AI range. They will remain unchanged.</string>
+    <string name="ai_owner_needed">Preview only. Check the daemon, keep the screen on and refresh before applying.</string>
 </resources>

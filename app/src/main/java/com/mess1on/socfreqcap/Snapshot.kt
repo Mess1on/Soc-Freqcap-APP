@@ -191,10 +191,23 @@ private fun Fields.policyKHz(key:String, peak:Long):Long {
 
 /** Max/Min/Cur are current export samples even in game. Goals and results belong
  * to the daemon, so never substitute cpucur, a configured percentage or old cap rows. */
+private fun Fields.livePolicyKHz(id:String,peak:Long):Long {
+    val current=policyKHz("cpu_cur_khz_$id",peak)
+    val max=policyKHz("cpu_max_khz_$id",peak)
+    if(max<0 || current in 1000L..max)return current
+    // Older modules may expose a stale hardware peak in cpuinfo_cur_freq.
+    // Only consider independent, mapped online core samples from this same frame.
+    if(!hasCompleteCoreSample())return -1L
+    return getValue("coredet").split(',').asSequence().filter { core ->
+        this["corepol_$core"]==id && this["coreonline_$core"]=="1" &&
+            policyKHz("coremax_$core",peak)==peak && policyKHz("coretgt_$core",peak)==max
+    }.map { policyKHz("corehz_$it",peak) }.filter { it in 1000L..max }.maxOrNull() ?: -1L
+}
+
 private fun Fields.cpuDomain(id:String,name:String,peak:Long):Domain {
     val max=policyKHz("cpu_max_khz_$id",peak)
     val min=policyKHz("cpu_min_khz_$id",peak)
-    val cur=policyKHz("cpu_cur_khz_$id",peak)
+    val cur=livePolicyKHz(id,peak)
     val base=Domain(name,max,peak,"policy$id",actualKnown=max>0,minKHz=min,curKHz=cur)
     if(!downOnlyCpu())return base
     if(get("fas_policy")=="policy$id" && inFas()) {
@@ -266,9 +279,9 @@ internal fun Fields.domains():List<Domain> {
 internal fun Fields.peakKHz():Long {
     var top=0L
     val system=restrictedCpu()
-    val key=if(system) "cpu_cur_khz_" else "corehz_"
+    val key=if(system) "cpu_" else "corehz_"
     for((k,v) in this) if(k.numbered(key)) {
-        val khz=if(system) policyKHz(k,number("cpu_${k.removePrefix(key)}")) else v.toLongOrNull() ?: continue
+        val khz=if(system) livePolicyKHz(k.removePrefix(key),number(k)) else v.toLongOrNull() ?: continue
         if(khz in 1L..10_000_000L && khz>top)top=khz
     }
     return top

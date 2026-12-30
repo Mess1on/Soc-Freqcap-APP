@@ -542,9 +542,11 @@ internal class MainActivity:ComponentActivity(){
         val r=RootShell.execSync("exec /system/bin/sh ${q(path)} "+words.joinToString(" "){q(it)},15000)
         if(!r.ok()) {
             val why = r.why().take(140)
+            if(words==listOf("ai_domain_context") && !r.timeout && r.code==9 && why=="E/UNKNOWN")
+                return callApi(path,listOf("ai_context"))
             error(when {
                 r.timeout -> "操作超时，结果未确认，请重新读取"
-                words.first() in setOf(KinApi.CONTEXT, KinApi.PREPARE, KinApi.APPLY, "ai_mode", "ai_cap_apply", "ai_apply", "ai_app_apply", "ai_domain_get", "ai_domain_apply") -> kinError(why)
+                words.first() in setOf(KinApi.CONTEXT, KinApi.PREPARE, KinApi.APPLY, "ai_mode", "ai_context", "ai_domain_context", "ai_snapshot", "ai_cap_apply", "ai_apply", "ai_app_apply", "ai_domain_get", "ai_domain_apply") -> kinError(why)
                 else -> why
             })
         }
@@ -855,6 +857,6 @@ internal class MainActivity:ComponentActivity(){
         "games_list","games_suggest","modes_list","cat_get","app_scene_set","apps_list","builtin_white","labels","modes_set","modes_del",
         "ds_get","ds_state","ds_set","ds_white_add","ds_white_del","ds_seed_builtin","fas_game","fas_games","cat_set","cat_set_many",
         "preset_get","preset_apply","ktune_info","log_export","logs","ovr_show","ovr_clear","reset_all","pause","resume","restart","safemode_off",
-        "ai_context","ai_mode","ai_snapshot","ai_apply","ai_cap_apply","ai_app_apply","ai_domain_get","ai_domain_apply",
+        "ai_context","ai_domain_context","ai_mode","ai_snapshot","ai_apply","ai_cap_apply","ai_app_apply","ai_domain_get","ai_domain_apply",
         "thread_rules_get","thread_rules_set","thread_profile_get","thread_profile_set","thread_profile_reset",KinApi.CONTEXT,KinApi.PREPARE,KinApi.APPLY)
 }

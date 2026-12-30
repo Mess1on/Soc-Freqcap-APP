@@ -507,6 +507,16 @@ class CustomAiTest {
         "BIG_MIN" to 1, "BIG_OFFLINE" to 0
     )
 
+    @Test fun mtkLowGpuIsKeptOutOfCustomAdviceWithoutBlockingCpu() {
+        val baseline = mapOf("CPU_PCT_BIG" to 50, "GPU_PCT" to 27)
+        val plan = planFor(domainInput("limit", domainPromptValues(TuneDomain.LIMIT,baseline)))
+        assertEquals(setOf("CPU_PCT_BIG"),plan.allowed.keys)
+        assertFalse(plan.payload.compact().contains("GPU_PCT"))
+        val reply = recommendation(plan,"""{"summary":"降低大核上限","changes":{"CPU_PCT_BIG":45}}""")
+        assertEquals(45,intAt(reply["changes"],"CPU_PCT_BIG"))
+        rejected { recommendation(plan,"""{"summary":"不可越权","changes":{"GPU_PCT":50}}""") }
+    }
+
     @Test fun limitDomainFiltersClustersByMeasuredTiers() {
         val plan = planFor(domainInput("limit", limitConfig))
         assertEquals(Wire.DOMAIN, plan.wire)

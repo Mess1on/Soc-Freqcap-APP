@@ -34,6 +34,7 @@ internal fun MainActivity.domainExtras(s:StudioState){
                 fetch(getString(R.string.ai_undo),{
                     val fresh=domainSnapshot(domain)
                     check(u.valid(fresh,SystemClock.elapsedRealtime())){getString(R.string.ai_undo_fail)}
+                    api("ai_mode")
                     val words=mutableListOf("ai_domain_apply",domain.key,u.stamp)
                     for((k,v) in u.restore)words.add("$k=${u.expected.getValue(k)}:$v")
                     val result=api(*words.toTypedArray())

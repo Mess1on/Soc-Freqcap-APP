@@ -27,7 +27,7 @@ internal fun MainActivity.aiServiceCard() {
     val s=studio
     val editable=!busy && !s.hasRequest && s.domainRequest==null && !s.domainPending
     card {
-        row(this, getString(R.string.ai_backend), cfg?.second ?: getString(R.string.ai_default),
+        row(this, getString(R.string.ai_backend), cfg?.let { getString(R.string.ai_selected_model,it.second) } ?: getString(R.string.ai_default),
             getString(if(cfg==null) R.string.ai_setup else R.string.ai_edit), "spark", enabled=editable) { configureAi() }
         if(cfg==null) row(this,"今日额度","北京时间 00:00 重置",guestUsage.text(),"chart",enabled=!busy,link=true){go("quota","AI 调节额度")}
         row(this,getString(R.string.ai_test),if(cfg==null)getString(R.string.ai_quota_check) else getString(R.string.ai_test_cost),icon="refresh", enabled=editable && !guestUsage.loading){
@@ -93,12 +93,16 @@ private fun MainActivity.configureAi(){
             });picker.show();dlg.setOnCancelListener{picker.dismiss()}
         }
     }}
-    action(R.string.ai_test){request({u,id,k->CustomAi.test(this,u,id,k)}){info.setText(if(it) R.string.ai_success else R.string.ai_failed)}}
+    action(R.string.ai_test){request({u,id,k->CustomAi.test(this,u,id,k)}){info.setText(if(it) R.string.ai_test_only else R.string.ai_failed)}}
     fun saved(){
         dlg.dismiss();studio.discard();studio.kin.clear();studio.domainAdvice=null;studio.domainMessage="";guestUsage.consume();render()
-        if(CustomAi.saved(this)==null)queryGuestQuota()
+        val selected=CustomAi.saved(this)
+        if(selected==null)queryGuestQuota() else toast(getString(R.string.ai_selected_model,selected.second))
     }
-    action(R.string.ai_save,true){request({u,id,k->CustomAi.save(this,u,id,k)}){saved()}}
+    action(R.string.ai_save,true){request({u,id,k->
+        CustomAi.save(this,u,id,k)
+        check(CustomAi.saved(this)==(canonicalBase(u) to id))
+    }){saved()}}
     if(cfg!=null)action(R.string.ai_clear){
         AlertDialog.Builder(this).setTitle(R.string.ai_clear).setMessage(R.string.ai_clear_notice)
             .setNegativeButton(android.R.string.cancel,null).setPositiveButton(android.R.string.ok){_,_->request({_,_,_->CustomAi.clear(this)}){saved()}}.show()
