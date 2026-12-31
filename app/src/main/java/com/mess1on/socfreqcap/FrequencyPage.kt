@@ -10,7 +10,7 @@ internal val cpuTierTitles: Map<String, Int> = linkedMapOf(
 )
 
 /** 受限核心不能调用会改变温控和调度模式的 preset_apply；只暂存已映射的频率上限。 */
-private fun MainActivity.capPresets(f: PolicyForm, keys: Set<String>) {
+private fun MainActivity.capPresets(f: PolicyForm, keys: Set<String>, audit: List<FrequencyDomain> = emptyList()) {
     val data = policyData
     val preset = data.preset
     val label = getString(R.string.ia_cap_preset)
@@ -32,6 +32,7 @@ private fun MainActivity.capPresets(f: PolicyForm, keys: Set<String>) {
         caps.forEach { (key, value) -> f.put(key, value) }
         render()
     }
+    presetAuditCard(preset, audit)
 }
 
 internal fun MainActivity.frequencyPage() {
@@ -84,7 +85,7 @@ internal fun MainActivity.frequencyPage() {
     if (hint != null) note(getString(hint))
     if (allDomains.isEmpty()) note(getString(R.string.ia_freq_empty))
     if (cpuDomains.isNotEmpty()) {
-        if (downOnlyCpu) capPresets(f, supported)
+        if (downOnlyCpu) capPresets(f, supported, allDomains.filter { it.configKey in supported })
         section(getString(R.string.ia_freq_cpu))
         card {
             cpuDomains.forEach { domain ->

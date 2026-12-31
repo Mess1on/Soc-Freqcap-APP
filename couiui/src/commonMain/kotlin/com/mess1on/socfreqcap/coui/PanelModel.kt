@@ -27,7 +27,7 @@ class RangeRow(
     val change: (Int) -> Unit,
 ) : Element
 class Picture(val image: ImageBitmap, val description: String, val height: Int, val crop: Boolean = false) : Element
-class Readout(val label: String, val amount: String, val fraction: Float, val alert: Boolean, val gpu: Boolean) : Element
+class Readout(val label: String, val amount: String, val fraction: Float, val alert: Boolean, val gpu: Boolean, val detail: String = "") : Element
 class HeroText(val status: String, val badge: String, val label: String, val detail: String, val hint: String)
 class Telemetry(
     val badge: String, val battery: String, val temperature: String, val status: String,

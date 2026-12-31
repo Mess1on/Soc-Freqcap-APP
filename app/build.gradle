@@ -21,8 +21,8 @@ android {
         applicationId 'com.mess1on.socfreqcap'
         minSdk 23
         targetSdk 37
-        versionCode 26018
-        versionName 'R1 Next'
+        versionCode 26019
+        versionName 'R1.0.1 Next'
         // Retain the installed test package identity for in-place upgrades only.
         if (preview) applicationIdSuffix '.prism'
         manifestPlaceholders = [watchEnabled: preview ? 'false' : 'true', launcherLabel: '@string/app_name']

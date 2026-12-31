@@ -255,6 +255,10 @@ internal fun Fields.domains():List<Domain> {
         if(system) cpuDomain(i,name,number(k))
         else Domain(name,number("cpucur_$i"),number(k),"policy$i")
     }.sortedByDescending{it.maxKHz}
+    // Discovery-only GPU information is not a writable frequency domain.
+    val observed=gpuInfo()?.takeIf { it.observed }
+    if(observed!=null)return cpu+Domain("GPU",(observed.limitHz?:0)/1000,observed.peakHz/1000,"GPU",
+        actualKnown=false,result="unconfirmed")
     val readback = gpuReadback()
     val peak=number("gpu_max")
     if (peak !in 1_000_000L..10_000_000_000L) return cpu

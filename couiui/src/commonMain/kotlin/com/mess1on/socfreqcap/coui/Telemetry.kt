@@ -51,6 +51,7 @@ internal fun TelemetryItem(item: Telemetry, modifier: Modifier = Modifier) {
 internal fun ReadoutItem(item: Readout, modifier: Modifier = Modifier) {
     BasicComponent(
         title = localized(item.label),
+        summary = item.detail.ifBlank { null },
         modifier = modifier,
         endActions = {
             Text(

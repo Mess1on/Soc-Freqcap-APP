@@ -611,6 +611,10 @@ internal class MainActivity:ComponentActivity(){
         if(!ready)error("仅在模块正常连接时可用")
         return callApi(link.apiPath?:error("未连接"),words.toList())
     }
+    private val gpuHints=GpuHintCache()
+    private fun readStatus(path:String,refresh:Boolean=false):Fields =
+        gpuHints.read(path,android.os.SystemClock.elapsedRealtime(),refresh){fields(callApi(path,it))}
+
     private fun connect(){
         if(pending)return
         showBusy("正在读取模块…");cores=emptyMap();historyHz.clear()
@@ -620,7 +624,7 @@ internal class MainActivity:ComponentActivity(){
                 val target=ModuleBackend.connect()
                 if(target.error!=null)error(target.error)
                 val path=target.apiPath?:error("未找到可用模块，请先确认模块已安装并启用。管理器仅负责安装状态，控制请在本 App 完成。")
-                val cfg=fields(callApi(path,listOf("conf_get")));val st=fields(callApi(path,listOf("status")))
+                val cfg=fields(callApi(path,listOf("conf_get")));val st=readStatus(path,true)
                 check(cfg["STRATEGY"] in listOf("cap","smart") && st["alive"] in listOf("0","1")){"模块响应不完整，请检查版本"}
                 Triple(target,cfg,st)
             }
@@ -674,7 +678,7 @@ internal class MainActivity:ComponentActivity(){
         io.execute{
             val result=runCatching{
                 val cfg=fields(api("conf_get"))
-                val st=fields(api("status"))
+                val st=readStatus(link.apiPath?:error("未连接"),true)
                 check(cfg["STRATEGY"] in listOf("cap","smart") && st["alive"] in listOf("0","1")){"模块回读不完整"}
                 Triple(cfg,st,if(live)readCores(st) else emptyMap())
             }
@@ -705,7 +709,7 @@ internal class MainActivity:ComponentActivity(){
         io.execute {
             val presets = if (wantPreset) runCatching { fields(api("preset_get")) }.getOrDefault(emptyMap()) else null
             val result = runCatching {
-                val st = fields(api("status"))
+                val st = readStatus(link.apiPath?:error("未连接"))
                 check(st["alive"] in setOf("0", "1"))
                 val kernel = if (pageName == "tuning") runCatching { api("ktune_info") }.getOrDefault("") else null
                 val groups = if (pageName == "tuning" && st.offersControl("r4_cpuset")) {
@@ -755,7 +759,7 @@ internal class MainActivity:ComponentActivity(){
         polling=true;val e=epoch;val live=route in listOf("home","monitor")
         io.execute{
             val result=runCatching{
-                val st=fields(api("status"));check(st["alive"] in listOf("0","1")){"未读到守护状态"}
+                val st=readStatus(link.apiPath?:error("未连接"));check(st["alive"] in listOf("0","1")){"未读到守护状态"}
                 val cs=if(live) readCores(st) else emptyMap()
                 st to cs
             }

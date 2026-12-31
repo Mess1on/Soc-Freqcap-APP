@@ -178,4 +178,7 @@
     <string name="kt_pending">Pending: %1$s</string>
     <string name="kt_reset_pending">Pending: automatic</string>
     <string name="kt_saver">WALT: 750 µs for little cores, 1000 µs for other cores. sugov_ext: 1000 µs.</string>
+    <string name="gpu_live">Live %1$s</string>
+    <string name="gpu_steps">%1$d steps</string>
+    <string name="gpu_observed">Read only</string>
 </resources>

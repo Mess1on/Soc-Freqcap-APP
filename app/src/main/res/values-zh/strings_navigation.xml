@@ -178,4 +178,7 @@
     <string name="kt_pending">待保存：%1$s</string>
     <string name="kt_reset_pending">待保存：恢复自动</string>
     <string name="kt_saver">WALT 小核升频间隔 750 µs，其他核心 1000 µs；sugov_ext 为 1000 µs。</string>
+    <string name="gpu_live">实时 %1$s</string>
+    <string name="gpu_steps">%1$d 档</string>
+    <string name="gpu_observed">仅检测</string>
 </resources>

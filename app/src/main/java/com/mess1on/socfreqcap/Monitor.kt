@@ -15,15 +15,19 @@ internal fun Fields.standby(key:String):Double? {
 internal fun MainActivity.drawMonitor(){
     val s=status
     if(route=="energy"){
+        val meter=s.meterFrame()
+        if(meter!=null) energyDiagnostics(meter)
         fun elapsed(key:String):String{
             val sec=s.number("stat_${key}_ms")/1000
             return if(sec<=0)"暂无样本" else if(sec<60)"$sec 秒" else "${sec/60} 分 ${sec%60} 秒"
         }
         val rate=s.powerMw();val live=s.running()
+        if(meter==null){
         section("亮屏日用",if(live)"本次运行" else "守护未运行")
         card {
             bodyText(this,rate?.let{"$it mW"}?:"暂无有效样本",28,accent)
             row(this,"累计耗电",if(live)elapsed("on") else "—",if(rate!=null)String.format(Locale.ROOT,"%.3f Wh",s.number("energy_mj")/3600000.0) else "—")
+        }
         }
         section("待机耗电","电量计")
         card {

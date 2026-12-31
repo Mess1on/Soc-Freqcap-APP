@@ -138,7 +138,7 @@ internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) ->
             val name = key?.let { cpuTierTitles[it] }?.let { getString(it) } ?: domain.name
             if (coui) {
                 emitCoui(com.mess1on.socfreqcap.coui.Readout(
-                    name, domain.limitText, domain.pct, domain.limitAlert, gpu,
+                    name, domain.limitText, domain.pct, domain.limitAlert, gpu, if(gpu)gpuDetail() else "",
                 ))
                 return@forEachIndexed
             }
@@ -152,6 +152,7 @@ internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) ->
             bar.addView(title, lp(0, -2, 1f))
             bar.addView(value, lp(-2, -2).apply { marginStart = dp(8) })
             block.addView(bar, lp())
+            val extra=if(gpu)label("",13,muted).also { block.addView(it,lp().apply{topMargin=dp(3)}) } else null
             val track = FrameLayout(this@overviewLimits).apply {
                 background = round(mix(surface, ink, if (dark) .15f else .085f), 4)
                 clipToOutline = true
@@ -169,7 +170,12 @@ internal fun MainActivity.overviewLimits(bindings: MutableList<(List<Domain>) ->
                 if (value.text != text) value.text = text
                 value.setTextColor(if (current.limitAlert) danger else muted)
                 fill.scaleX = current.pct
-                block.contentDescription = "$name, $text"
+                val detail=if(gpu)gpuDetail() else ""
+                extra?.apply {
+                    if(this.text!=detail)this.text=detail
+                    visibility=if(detail.isBlank())View.GONE else View.VISIBLE
+                }
+                block.contentDescription = if(detail.isEmpty())"$name, $text" else "$name, $text, $detail"
             }
             bindings?.add(::update) ?: update(readings)
         }

@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+package com.mess1on.socfreqcap
+
+import java.util.Locale
+
+/** These fields describe a past, confirmed frame, never a write capability. */
+internal data class MeterBucket(val ms:Long,val mj:Long) {
+    val watts: Double? get() = if (ms >= 10000 && mj > 0) mj.toDouble()/ms else null
+    val joules: Double? get() = if(ms>0 && mj>0) mj/1000.0 else null
+}
+internal data class MeterFrame(val state:String,val lit:MeterBucket,val dark:MeterBucket,val gaps:Long)
+internal data class AxisTime(val id:Int,val reason:String,val goal:Long,val actual:Long,
+    val validMs:Long,val ownMs:Long,val equalMs:Long,val lowerOrVetoMs:Long) {
+    val ownedPct:Double? get()=if(validMs>=10000) 100.0*ownMs/validMs else null
+}
+private fun String.counts(n:Int):List<Long>? {
+    val parts=split(','); if (parts.size!=n) return null
+    return parts.map { v ->
+        if(v.isEmpty()||v.length>17||v.any{it !in '0'..'9'})return null
+        v.toLongOrNull() ?: return null
+    }
+}
+private fun Fields.freshStats() = running() && this["health_state"]=="fresh" && number("snapshot_ms")>0L
+internal fun Fields.meterFrame():MeterFrame? {
+    if(!freshStats()) return null
+    val row=get("eff_energy")?:return null
+    val state=row.substringBefore(',');if(state !in setOf("on","off","warmup","uncalibrated","charging","gap","unknown"))return null
+    val n=row.substringAfter(',').counts(5)?:return null
+    if(n[0]==0L&&n[1]!=0L || n[2]==0L&&n[3]!=0L)return null
+    return MeterFrame(state,MeterBucket(n[0],n[1]),MeterBucket(n[2],n[3]),n[4])
+}
+internal fun Fields.effAxis(id:Int):AxisTime? {
+    if(!freshStats() || id !in 0..16)return null
+    val row=get("eff_axis_$id")?:return null
+    val kind=row.substringBefore(',');val n=row.substringAfter(',').counts(6)?:return null
+    if(n[3]+n[4]+n[5]>n[2])return null
+    val applies=this["control_action"]=="apply" && this["screen"]=="on" && this["state"]=="normal"
+    if(kind !in setOf("yield","unknown") && (!applies||n[0]==0L||n[1]==0L))return null
+    if(id<16) {
+        val peak=number("cpu_$id")
+        if(peak !in 1..10_000_000L||n[0]>peak||n[1]>peak)return null
+        if(kind !in setOf("yield","unknown") && (number("cpu_goal_$id")!=n[0]||number("cpu_max_khz_$id")!=n[1]))return null
+    }else if(number("gpu_max")<1L||n[0]>number("gpu_max")||n[1]>number("gpu_max"))return null
+    when(kind){
+        "owned","equal" -> if(n[0]!=n[1])return null
+        "masked","lower" -> if(n[0]<=n[1])return null
+        "vote","malformed" -> if(n[0]>=n[1])return null
+        "yield","unknown","pending" -> Unit
+        else ->return null
+    }
+    return AxisTime(id,kind,n[0],n[1],n[2],n[3],n[4],n[5])
+}
+internal fun Fields.queryCost(slot:Int):List<Long>? {
+    if(slot !in 0..3||!freshStats())return null
+    return get("eff_query_$slot")?.counts(3)?.takeIf{it[1]<=it[0]}
+}
+internal fun Fields.eventCounts()=if(freshStats())get("eff_events")?.counts(2) else null
+internal fun Fields.cpuTimes()=if(freshStats())get("eff_cost")?.counts(3)?.takeIf{it[2] in listOf(0L,1L,4L,16L,50L,100L,200L,350L,351L)} else null
+private fun reasonLabel(reason:String)=when(reason){
+    "owned"->R.string.ef_owned
+    "equal"->R.string.ef_equal
+    "lower"->R.string.ef_lower
+    "masked"->R.string.ef_masked
+    "vote"->R.string.ef_vote
+    "malformed"->R.string.ef_malformed
+    "yield"->R.string.ef_yield
+    "pending"->R.string.ef_pending
+    else->R.string.ef_unknown
+}
+
+internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
+    val s=status
+    fun sec(ms:Long)=String.format(Locale.ROOT,"%.1f s",ms/1000.0)
+    val label=when(m.state){
+        "on"->R.string.ef_on; "off"->R.string.ef_off; "gap"->R.string.ef_gap
+        "charging" ->R.string.ef_charging; "uncalibrated"->R.string.ef_uncalibrated
+        "warmup"->R.string.ef_warm; else->R.string.ef_unknown
+    }
+    section(getString(R.string.ef_meter),getString(label))
+    card {
+        for((title,b) in listOf(R.string.ef_daily to m.lit, R.string.ef_dark to m.dark)){
+            val power=b.watts?.let{String.format(Locale.ROOT,"%.3f W",it)}?:"—"
+            val detail=b.joules?.let{String.format(Locale.ROOT,"%.1f J · %s",it,sec(b.ms))}?:getString(R.string.ef_unavailable)
+            row(this,getString(title),detail,power)
+        }
+        row(this,getString(R.string.ef_gaps),getString(R.string.ef_refresh),m.gaps.toString(),icon="refresh",enabled=!busy){ refreshPage() }
+    }
+    note(getString(R.string.ef_meter_help))
+    val rows=(0..16).mapNotNull { s.effAxis(it) }
+    if(rows.isNotEmpty()) {
+        section(getString(R.string.ef_caps),getString(R.string.ef_target))
+        card {
+            for(r in rows){
+                val cpu=r.id<16
+                fun mhz(n:Long)=if(n<=0L)"—" else formatFrequencyMHz(n,if(cpu) FrequencyKind.CPU else FrequencyKind.GPU)
+                val name=if(cpu)cpuTierTitles[s["cpukey_${r.id}"]]?.let{getString(it)}?.plus(" · P${r.id}")?:"CPU P${r.id}" else "GPU"
+                val freq=if(r.goal>0 && r.actual>0)"${mhz(r.goal)} / ${mhz(r.actual)} MHz" else "—"
+                val pct=r.ownedPct?.let{String.format(Locale.ROOT,"%.1f%%",it)}?:"—"
+                val detail=if(r.validMs>0) getString(R.string.ef_breakdown,sec(r.validMs),pct,sec(r.equalMs),sec(r.lowerOrVetoMs)) else getString(R.string.ef_unavailable)
+                row(this,"$name · ${getString(reasonLabel(r.reason))}","$freq\n$detail")
+            }
+        }
+        note(getString(R.string.ef_caps_help))
+    }
+    val events=s.eventCounts()?:return
+    section(getString(R.string.ef_cost),getString(R.string.ef_session))
+    card {
+        s.cpuTimes()?.let { c->
+            row(this,getString(R.string.ef_process),getString(R.string.ef_child,sec(c[1])),sec(c[0]))
+            val tail=when(c[2]){0L->"—";351L->">350 ms";else->"≤${c[2]} ms"}
+            row(this,getString(R.string.ef_p95),getString(R.string.ef_p95_desc),tail)
+        }
+        row(this,getString(R.string.ef_merges),getString(R.string.ef_merges_note),events[0].toString())
+        row(this,getString(R.string.ef_slow),getString(R.string.ef_slow_note),events[1].toString())
+        val ids=listOf(R.string.ef_window,R.string.ef_input,R.string.ef_power,R.string.ef_camera)
+        ids.forEachIndexed{i,id->s.queryCost(i)?.let{ c->
+            row(this,getString(id),getString(R.string.ef_query,c[0],c[1]),sec(c[2]))
+        }}
+    }
+    note(getString(R.string.ef_cost_help))
+}
