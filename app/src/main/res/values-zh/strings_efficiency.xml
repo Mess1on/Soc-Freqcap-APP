@@ -41,4 +41,8 @@
     <string name="ef_child">另计已退出子进程 %1$s</string>
     <string name="ef_p95">采样耗时 P95</string>
     <string name="ef_p95_desc">采样与前台识别 · 时间分桶上界，不含调频执行</string>
+    <string name="ef_wm_reason">前台窗口复核原因</string>
+    <string name="ef_wm_counts">混合或不完整 %1$d · 强制复核 %2$d · 游戏 %3$d · 提示待核 %4$d · 桌面 %5$d</string>
+    <string name="ef_peak">CPU 上限回到峰值</string>
+    <string name="ef_peak_counts">提前复查 %1$d 次 · 提交 %2$d 次。是否持有以回读为准。</string>
 </resources>

@@ -54,6 +54,10 @@ internal fun Fields.queryCost(slot:Int):List<Long>? {
     if(slot !in 0..3||!freshStats())return null
     return get("eff_query_$slot")?.counts(3)?.takeIf{it[1]<=it[0]}
 }
+internal fun Fields.routeStats():List<Long>? {
+    val probes=queryCost(0)?.firstOrNull()?:return null
+    return get("eff_routes")?.counts(7)?.takeIf { it[6]<=it[5] && it.take(5).sum()<=probes }
+}
 internal fun Fields.eventCounts()=if(freshStats())get("eff_events")?.counts(2) else null
 internal fun Fields.cpuTimes()=if(freshStats())get("eff_cost")?.counts(3)?.takeIf{it[2] in listOf(0L,1L,4L,16L,50L,100L,200L,350L,351L)} else null
 private fun reasonLabel(reason:String)=when(reason){
@@ -110,6 +114,10 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
             row(this,getString(R.string.ef_process),getString(R.string.ef_child,sec(c[1])),sec(c[0]))
             val tail=when(c[2]){0L->"—";351L->">350 ms";else->"≤${c[2]} ms"}
             row(this,getString(R.string.ef_p95),getString(R.string.ef_p95_desc),tail)
+        }
+        s.routeStats()?.let { c ->
+            row(this,getString(R.string.ef_wm_reason),getString(R.string.ef_wm_counts,c[3],c[0],c[1],c[2],c[4]))
+            if(c[5]>0)row(this,getString(R.string.ef_peak),getString(R.string.ef_peak_counts,c[5],c[6]))
         }
         row(this,getString(R.string.ef_merges),getString(R.string.ef_merges_note),events[0].toString())
         row(this,getString(R.string.ef_slow),getString(R.string.ef_slow_note),events[1].toString())

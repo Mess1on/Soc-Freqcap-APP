@@ -26,4 +26,11 @@
     <string name="sh_bad">Conflicting or invalid evidence</string>
     <string name="sh_unverified">Missing kernel evidence</string>
     <string name="sh_confirm">Awaiting recheck</string>
+    <string name="sh_total">Since daemon start</string>
+    <string name="sh_total_fmt">Candidates %1$d · Stable %2$d · Rebounds %3$d · Interrupted %4$d</string>
+    <string name="sh_checks">%1$d frames inspected</string>
+    <string name="sh_checks_fmt">Not held %1$d · No usable step %2$d · No headroom %3$d</string>
+    <string name="sh_skip">Deferred kernel reads</string>
+    <string name="sh_skip_note">Brief wait after repeated expiry. No new control.</string>
+    <string name="sh_deferred">Expired evidence · recheck pending</string>
 </resources>

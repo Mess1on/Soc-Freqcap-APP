@@ -28,6 +28,18 @@ class ShadowTest {
         for(v in listOf("candidate,6,1800000,1500000,1,0,0","candidate,6,1800000,1800000,1,0,0","candidate,6,1700000,1600000,2,0,0","candidate,6,1800000,1700000,2,2,0","cooldown,0,0,0,2,1,2","bad,0,0,0,0,0,0"))assertNull((good+("eff_shadow" to v)).shadowFrame())
         assertEquals(1L,(good+("eff_shadow" to "cooldown,0,0,0,2,1,1")).shadowFrame()!!.rebounds)
     }
+    @Test fun noCrossApplicationAuthorityAndNoFabricatedTotals(){
+        val old=good.shadowFrame()!!
+        assertNull(good.observationTotals(old))
+        val row=good+("eff_observer" to "7,2,1,3,88,30,10,8,99")
+        assertEquals(99L,row.observationTotals(old)!!.deferred)
+        val reset=row+("eff_shadow" to "guard,0,0,0,0,0,0")+("eff_observer" to "7,2,1,4,88,30,10,8,99")
+        assertEquals(7L,reset.observationTotals(reset.shadowFrame()!!)!!.started)
+        assertNull(reset.observationTotals(old))
+        assertNull((row+("health_state" to "stale")).observationTotals(old))
+        for(v in listOf("7,2,1,4,88,30,10,8,99","7,2,1,3,54,30,10,8,99","1,0,0,0,1,0,0,0,-1","7,0"))
+            assertNull((row+("eff_observer" to v)).observationTotals(old))
+    }
     @Test fun staleProofIsNotOwnership(){
         val p=good+mapOf("cpu_gate_6" to "fqm_expired","eff_axis_6" to "pending,1800000,1800000,5000,0,0,0")
         assertEquals(R.string.sh_stale,p.gateInfo(p.effAxis(6)!!));assertNull(p.shadowFrame());assertNull(p.gateInfo(good.effAxis(6)!!))

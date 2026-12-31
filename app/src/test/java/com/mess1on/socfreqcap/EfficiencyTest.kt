@@ -22,6 +22,13 @@ class EfficiencyTest {
         eff_events=6,2
         eff_query_0=9,1,300
     """.trimIndent())
+    @Test fun routesAreOptionalAndBoundedByTheirSource(){
+        val updated=s+("eff_routes" to "1,2,0,6,0,3,1")
+        assertEquals(listOf(1L,2L,0L,6L,0L,3L,1L),updated.routeStats());assertNull(s.routeStats())
+        assertNull((updated+("health_state" to "stale")).routeStats())
+        for (bad in listOf("0,0,1,9,0,0,0","1,2,0,6,0,1,2","0,0,-1,0,0,0,0","0,0,1,0,0,0"))
+            assertNull((s+("eff_routes" to bad)).routeStats())
+    }
     @Test fun powerUsesOnlyTheCorrespondingCoveredTime() {
         val meter=s.meterFrame()!!
         assertEquals(2.0,meter.lit.watts!!,0.00001)

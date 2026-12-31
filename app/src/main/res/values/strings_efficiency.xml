@@ -41,4 +41,8 @@
     <string name="ef_child">Reaped children separately: %1$s</string>
     <string name="ef_p95">P95 sample latency</string>
     <string name="ef_p95_desc">Sampling and focus detection · bucket bound, excluding actuation</string>
+    <string name="ef_wm_reason">Window check reasons</string>
+    <string name="ef_wm_counts">Mixed or incomplete %1$d · Forced %2$d · Game %3$d · Hint %4$d · Home %5$d</string>
+    <string name="ef_peak">CPU ceiling returned to peak</string>
+    <string name="ef_peak_counts">Early checks %1$d · Submissions %2$d. Ownership requires readback.</string>
 </resources>

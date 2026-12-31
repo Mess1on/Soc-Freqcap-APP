@@ -28,6 +28,22 @@ internal fun Fields.shadowFrame():ShadowFrame? {
     } else if(n.take(3).any{it!=0L})return null
     return ShadowFrame(p.first(),n[0].toInt(),n[1],n[2],n[3],n[4],n[5])
 }
+/** Anonymous process totals only. No package identities and no control path. */
+internal data class ObservationTotals(val started:Long,val stable:Long,val busy:Long,val stopped:Long,
+    val inspected:Long,val notHeld:Long,val wideOrMissing:Long,val below:Long,val deferred:Long)
+internal fun Fields.observationTotals(frame:ShadowFrame):ObservationTotals? {
+    if(frame!=shadowFrame())return null
+    val values=get("eff_observer")?.split(',')?:return null
+    if(values.size!=9)return null
+    val n=values.map{raw->
+        if(raw.isEmpty()||raw.length>16||raw.any{it !in '0'..'9'})return null
+        raw.toLongOrNull()?:return null
+    }
+    val open=if(frame.phase=="candidate")1L else 0L
+    if(n[0]!=n[1]+n[2]+n[3]+open||n[0]<frame.starts||n[1]<frame.stable||n[2]<frame.rebounds||
+        n[5]+n[6]+n[7]+n[0]>n[4])return null
+    return ObservationTotals(n[0],n[1],n[2],n[3],n[4],n[5],n[6],n[7],n[8])
+}
 internal fun MainActivity.shadowDiagnostics(s:Fields){
     val x=s.shadowFrame()?:return
     section(getString(R.string.sh_title),getString(R.string.sh_readonly))
@@ -39,12 +55,18 @@ internal fun MainActivity.shadowDiagnostics(s:Fields){
         } else getString(R.string.sh_info)
         row(this,getString(phases.getValue(x.phase)),detail)
         row(this,getString(R.string.sh_stats),getString(R.string.sh_counts,x.starts,x.stable,x.rebounds))
+        s.observationTotals(x)?.let { t ->
+            row(this,getString(R.string.sh_total),getString(R.string.sh_total_fmt,t.started,t.stable,t.busy,t.stopped))
+            if(t.inspected>0)row(this,getString(R.string.sh_checks,t.inspected),getString(R.string.sh_checks_fmt,t.notHeld,t.wideOrMissing,t.below))
+            if(t.deferred>0)row(this,getString(R.string.sh_skip),getString(R.string.sh_skip_note),t.deferred.toString())
+        }
     }
 }
 internal fun Fields.gateInfo(axis:AxisTime):Int? {
     if(axis.id==16||axis.reason!="pending")return null
     return when(get("cpu_gate_${axis.id}")){
         "fqm_expired"->R.string.sh_stale
+        "fqm_deferred"->R.string.sh_deferred
         "fqm_mismatch"->R.string.sh_mismatch
         "fqm_conflict","fqm_format"->R.string.sh_bad
         "fqm_missing","fqm_proof","fqm_cluster","fqm_config","fqm_dump"->R.string.sh_unverified

@@ -26,4 +26,11 @@
     <string name="sh_bad">内核记录冲突或异常</string>
     <string name="sh_unverified">缺少内核归属证据</string>
     <string name="sh_confirm">等待第二次核验</string>
+    <string name="sh_total">本次守护累计</string>
+    <string name="sh_total_fmt">候选 %1$d 次 · 平稳 %2$d 次 · 反弹 %3$d 次 · 中断 %4$d 次</string>
+    <string name="sh_checks">已检查 %1$d 帧</string>
+    <string name="sh_checks_fmt">未持有 %1$d 帧 · 无可用档 %2$d 帧 · 无降档空间 %3$d 帧</string>
+    <string name="sh_skip">延后读取内核记录</string>
+    <string name="sh_skip_note">连续过期后短暂等待，仍禁止接管</string>
+    <string name="sh_deferred">内核记录过期，稍后复核</string>
 </resources>
