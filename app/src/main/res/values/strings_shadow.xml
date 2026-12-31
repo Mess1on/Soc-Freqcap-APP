@@ -1,0 +1,29 @@
+<resources>
+    <string name="sh_title">CPU efficiency study</string>
+    <string name="sh_readonly">Read only</string>
+    <string name="sh_guard">Protecting an app transition</string>
+    <string name="sh_protected">Scene protected</string>
+    <string name="sh_conflict">Other controls or new submission</string>
+    <string name="sh_warmup">Establishing a baseline</string>
+    <string name="sh_pressure">Pressure increased</string>
+    <string name="sh_settling">Waiting for a stable window</string>
+    <string name="sh_candidate">One-step candidate</string>
+    <string name="sh_rebound">Pressure rebounded</string>
+    <string name="sh_observed">Window ended without a rebound</string>
+    <string name="sh_cooldown">Cooling down</string>
+    <string name="sh_suspended">Paused after repeated rebounds</string>
+    <string name="sh_missing">Not enough reliable data</string>
+    <string name="sh_unowned">No confirmed CPU cap</string>
+    <string name="sh_step">No safe adjacent frequency</string>
+    <string name="sh_low">No confirmed high-frequency demand</string>
+    <string name="sh_changed">Policy or readback changed</string>
+    <string name="sh_info">Uses existing evidence. No input content or cap changes.</string>
+    <string name="sh_compare">P%1$d · base %2$s MHz, candidate %3$s MHz, not applied.</string>
+    <string name="sh_stats">Current segment, not savings</string>
+    <string name="sh_counts">Candidates %1$d · Stable %2$d · Rebounds %3$d</string>
+    <string name="sh_stale">Kernel record expired</string>
+    <string name="sh_mismatch">Kernel cap mismatch</string>
+    <string name="sh_bad">Conflicting or invalid evidence</string>
+    <string name="sh_unverified">Missing kernel evidence</string>
+    <string name="sh_confirm">Awaiting recheck</string>
+</resources>

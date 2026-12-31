@@ -1,0 +1,29 @@
+<resources>
+    <string name="sh_title">单域能效观察</string>
+    <string name="sh_readonly">仅观察，不写入</string>
+    <string name="sh_guard">前台切换保护中</string>
+    <string name="sh_protected">当前场景不参与</string>
+    <string name="sh_conflict">其他控制正在生效或刚刚提交</string>
+    <string name="sh_warmup">正在建立负载基线</string>
+    <string name="sh_pressure">压力升高，停止评估</string>
+    <string name="sh_settling">等待负载和频率稳定</string>
+    <string name="sh_candidate">发现一档可观察空间</string>
+    <string name="sh_rebound">压力反弹，本次不采纳</string>
+    <string name="sh_observed">观察窗结束，未检测到反弹</string>
+    <string name="sh_cooldown">冷却中，暂不重复评估</string>
+    <string name="sh_suspended">多次反弹，本段停止评估</string>
+    <string name="sh_missing">样本缺失或不适合评估</string>
+    <string name="sh_unowned">没有已确认持有的 CPU 上限</string>
+    <string name="sh_step">没有符合安全跨度的下一档</string>
+    <string name="sh_low">未观测到可回收的高频负载</string>
+    <string name="sh_changed">频域或回读变化，结束观察</string>
+    <string name="sh_info">只使用当前可用证据，不采集触摸内容，不改变频率。</string>
+    <string name="sh_compare">P%1$d · 基准 %2$s MHz，候选 %3$s MHz，未执行。</string>
+    <string name="sh_stats">本段观察（非节省量）</string>
+    <string name="sh_counts">候选 %1$d 次 · 平稳 %2$d 次 · 反弹 %3$d 次</string>
+    <string name="sh_stale">内核记录已过期</string>
+    <string name="sh_mismatch">内核记录与上限不符</string>
+    <string name="sh_bad">内核记录冲突或异常</string>
+    <string name="sh_unverified">缺少内核归属证据</string>
+    <string name="sh_confirm">等待第二次核验</string>
+</resources>

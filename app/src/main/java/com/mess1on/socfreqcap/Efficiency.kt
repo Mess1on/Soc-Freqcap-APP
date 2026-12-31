@@ -97,11 +97,12 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
                 val freq=if(r.goal>0 && r.actual>0)"${mhz(r.goal)} / ${mhz(r.actual)} MHz" else "—"
                 val pct=r.ownedPct?.let{String.format(Locale.ROOT,"%.1f%%",it)}?:"—"
                 val detail=if(r.validMs>0) getString(R.string.ef_breakdown,sec(r.validMs),pct,sec(r.equalMs),sec(r.lowerOrVetoMs)) else getString(R.string.ef_unavailable)
-                row(this,"$name · ${getString(reasonLabel(r.reason))}","$freq\n$detail")
+                row(this,"$name · ${getString(s.gateInfo(r)?:reasonLabel(r.reason))}","$freq\n$detail")
             }
         }
         note(getString(R.string.ef_caps_help))
     }
+    shadowDiagnostics(s)
     val events=s.eventCounts()?:return
     section(getString(R.string.ef_cost),getString(R.string.ef_session))
     card {
