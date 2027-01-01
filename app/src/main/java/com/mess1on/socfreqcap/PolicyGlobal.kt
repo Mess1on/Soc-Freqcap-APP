@@ -16,6 +16,7 @@ internal fun MainActivity.limiterPage() {
         else if (capOnly) row(this, "当前回读", listOfNotNull(status["lmsrc"], status["lmwhy"]).joinToString(" · "), status["lim"].orEmpty().ifBlank { "—" })
         else if (!status["lim"].isNullOrBlank()) row(this, "当前回读", status["lmwhy"].orEmpty(), status["lmsrc"] ?: status["lim"].orEmpty())
     }
+    if (supported && status.ecoEvidence()!=null) note(getString(R.string.eco_limit_help))
     section("采样方式")
     val samples = listOf("整簇平均", "最忙单核", "perf 事件")
     segmentControl(samples, (f.n("LIMITER_SAMPLE", 3) - 1).coerceIn(0, 2), f.canEdit && "LIMITER_SAMPLE" in conf) {

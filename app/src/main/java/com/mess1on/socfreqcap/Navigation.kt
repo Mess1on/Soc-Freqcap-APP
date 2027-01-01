@@ -6,6 +6,7 @@ private val steps = setOf("ai_pick", "ai_prompts", "ai_survey", "ai_review", "ai
 internal fun restoredRoute(name: String) = when (name) {
     "ai_domain_review", "ai_domain_preview" -> "ai"
     in steps -> if (name.startsWith("ai_kin_")) "ai_kin" else "ai"
+    "energy_record" -> "energy_record"
     "settings" -> "about"
     "policy" -> "features"
     "cap" -> "cfg_freq"
@@ -27,7 +28,7 @@ internal class Navigation {
     val route get() = current.route
     val args get() = current.param
     val step get() = route in steps || (route == "quota" && current.name != "quota")
-    val backWithinPage get() = step || route in setOf("cfg_state", "cfg_fixed_scene", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
+    val backWithinPage get() = step || route in setOf("energy_record", "cfg_state", "cfg_fixed_scene", "cfg_category", "sleep", "cfg_threads", "cfg_fas")
     /** Pure lookup: a drag or cancellation must never mutate the current editor. */
     val backTarget: String? get() = when {
         route == "cfg_fixed_scene" -> "cfg_limits"
@@ -44,6 +45,7 @@ internal class Navigation {
         val owner = when {
             next in steps || (studio && next == "quota") -> current.name
             else -> when (next) {
+                "energy_record" -> "energy"
                 "sleep" -> "apps"
                 "cfg_limits", "cfg_fixed_scene" -> "cfg_freq"
                 "cfg_fas" -> "fas"

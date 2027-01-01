@@ -64,4 +64,12 @@ class EfficiencyTest {
         assertEquals(listOf(9L,1L,300L),s.queryCost(0));assertEquals(listOf(6L,2L),s.eventCounts())
         assertNull((s+("eff_query_0" to "5,6,7")).queryCost(0));assertNull(s.queryCost(4))
     }
+
+    @Test fun ecoMetricsAreOptionalAndNeverAcceptInventedDomains(){
+        val a="65,1,1,1,10,2,4,3,1,55,20,5,1,2,1,0"
+        fun frame(domain:String,pair:String)= (s+mapOf("eff_eco" to domain,"eff_pair" to pair)).ecoEvidence()
+        assertNull(s.ecoEvidence());assertEquals(19,frame(a,"4,1,0")!!.size)
+        assertNull(frame(a,"3,1,0"));assertNull(frame(a,"8,2,3"))
+        assertNull(frame(a.replaceFirst("65,","64,"),"4,1,0"));assertNull(frame(a+",4","4,1,0"))
+    }
 }

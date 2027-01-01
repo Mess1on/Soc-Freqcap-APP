@@ -154,6 +154,7 @@ internal class MainActivity:ComponentActivity(){
     val screenTitle: String get() {
         val page = history.last()
         if (history.size == 1) return tabTitle(index)
+        if(route=="energy_record")return getString(R.string.ph_title)
         val label = when (page.name) {
             "cfg_freq" -> R.string.ia_cap
             "smart_settings" -> R.string.ia_smart_settings
@@ -225,7 +226,7 @@ internal class MainActivity:ComponentActivity(){
     var undo:Pair<Fields,Fields>?=null
     val io=Executors.newSingleThreadExecutor { r->Thread(r,"Soc-IO").apply{isDaemon=true} }
     val main=Handler(Looper.getMainLooper())
-    val tick=object:Runnable{override fun run(){if(started&&!isFinishing&&!isDestroyed){poll();main.postDelayed(this,3000)}}}
+    val tick=object:Runnable{override fun run(){if(started&&!isFinishing&&!isDestroyed){poll();main.postDelayed(this,if(route=="energy" && (usageFrame?.all?.ms?:0)>=1000L) 8000L else 3000L)}}}
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -242,7 +243,7 @@ internal class MainActivity:ComponentActivity(){
     override fun onConfigurationChanged(c:Configuration){super.onConfigurationChanged(c);redress()}
     override fun onSaveInstanceState(out: Bundle) {
         out.putString("nav.root", history.first().name)
-        out.putString("nav.route", if (navigation.step) history.last().name else route)
+        out.putString("nav.route", if (navigation.step || route=="energy_record") history.last().name else route)
         out.putString("nav.arg", args)
         paper.saveInstance(out)
         cover.saveInstance(out)
@@ -439,7 +440,9 @@ internal class MainActivity:ComponentActivity(){
         if(paper.interceptBack() || cover.interceptBack())return
         if (route == "threads" && interceptRuleBack()) return
         val page = history.last()
+        val closingRecord=route=="energy_record"
         if (navigation.back()) {
+            if(closingRecord){historicFrame=null;historicNames=emptyMap();nextUsage=0}
             backPreview.popped(route)
             move(history.last().y, if (history.last() === page || backPreview.committing) 0 else -1)
         } else if (Build.VERSION.SDK_INT >= 31) moveTaskToBack(true) else finish()
@@ -459,7 +462,7 @@ internal class MainActivity:ComponentActivity(){
             "fas" -> scanGames()
             "apps","sleep","white","app_cap"->if(ready)readBook()
             "logs"->if(ready && !busy)readLogs()
-            "home","monitor"->poll()
+            "home","monitor","energy"->poll()
             "quota","ai"->if(ready)queryGuestQuota()
         }
         if (route.isControlPage()) poll()
@@ -524,7 +527,11 @@ internal class MainActivity:ComponentActivity(){
         when(route){
             "fas" -> if (!policyData.games.isNullOrEmpty()) bar.addView(iconButton("search", "搜索游戏") { searchGames() },lp(dp(48),dp(48)))
             "apps","white"->bar.addView(iconButton("search","搜索应用"){searchBook()},lp(dp(48),dp(48)))
-            "home","features","monitor","energy","logs","readback","cfg_freq","cfg_limits","tuning","threads","limiter","cfg_fas"->
+            "energy","energy_record"->{
+                bar.addView(iconButton("power-history",getString(R.string.ph_title)){showPowerHistory()},lp(dp(44),dp(48)))
+                bar.addView(iconButton("power-delete",getString(R.string.ph_remove)){removePowerRecord()},lp(dp(44),dp(48)))
+            }
+            "home","features","monitor","logs","readback","cfg_freq","cfg_limits","tuning","threads","limiter","cfg_fas"->
                 bar.addView(iconButton("refresh",if(demo)"刷新：确认连接本机模块" else "刷新"){refreshPage()},lp(dp(48),dp(48)))
         }
         if(primary)tabHeader.addView(bar,FrameLayout.LayoutParams(-1,-1))
@@ -550,6 +557,7 @@ internal class MainActivity:ComponentActivity(){
             "features"->drawFeatures()
             "apps","sleep","white"->drawBook(destination)
             "access","theme","wallpaper","logs","about","manage","support"->drawSettings(destination)
+            "energy_record"->powerDashboard()
             "monitor","energy","readback"->drawMonitor()
             "ai","quota"->drawStudio()
             "app_cap" -> drawAppCapPage(args)
@@ -649,6 +657,7 @@ internal class MainActivity:ComponentActivity(){
     }
     fun requestConnection(){if(demo)ask("连接本机模块？","将申请 Root，读取已安装模块的状态与配置。不会启动或重启守护。","连接"){connect()} else connect()}
     fun refreshPage(){
+        if(route=="energy"){nextUsage=0;usageLabels.evictAll()}
         if (route == "threads" && pWritable) return reloadThreadManager()
         when(refreshAction(route,demo,ready,busy)){
             RefreshAction.WAIT -> Unit
@@ -695,6 +704,7 @@ internal class MainActivity:ComponentActivity(){
                     currentError="刷新失败，请重新连接";toast(currentError)
                 })
                 render()
+                if(ready && route=="energy")poll()
                 if(ready && e!=epoch && route in listOf("apps","app_cap","white","sleep"))readBook()
             }
         }
@@ -749,6 +759,24 @@ internal class MainActivity:ComponentActivity(){
             }
         }
     }
+    internal var usageFrame:PowerSession?=null
+    internal var usageNames:Map<String,String> = emptyMap()
+    internal var usageFull=0L
+    internal var usageGame=false
+    internal var usageApps=true
+    internal var historicFrame:PowerSession?=null
+    internal var historicNames:Map<String,String> = emptyMap()
+    internal var nextUsage=0L
+    private val usageLabels=object:android.util.LruCache<String,String>(64){}
+    internal fun powerNames(frame:PowerSession)=frame.rows.map{it.pkg}.distinct().associateWith { pkg->
+        usageLabels.get(pkg)?:runCatching{packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg,0)).toString().take(72)}.getOrDefault(pkg).also{usageLabels.put(pkg,it)}
+    }
+    private fun readUsage(st:Fields):Triple<PowerSession?,Map<String,String>,Long>{
+        val raw=if(st.freshStats())runCatching{api("usage_report")}.getOrNull() else null
+        val frame=raw?.let{parseUsage(it,st.number("pid"),SystemClock.elapsedRealtime())}
+        val names=frame?.let(::powerNames).orEmpty()
+        return Triple(frame,names,frame?.fullUah?:0L)
+    }
     fun poll(){
         if(!started||!ready||polling||pending)return
         if(route.isControlPage()){
@@ -757,9 +785,12 @@ internal class MainActivity:ComponentActivity(){
         }
         if(route !in listOf("home","monitor","readback","energy"))return
         polling=true;val e=epoch;val live=route in listOf("home","monitor")
+        val usage=route=="energy" && SystemClock.elapsedRealtime()>=nextUsage
+        var report:Triple<PowerSession?,Map<String,String>,Long>?=null
         io.execute{
             val result=runCatching{
                 val st=readStatus(link.apiPath?:error("未连接"));check(st["alive"] in listOf("0","1")){"未读到守护状态"}
+                if(usage) report=readUsage(st)
                 val cs=if(live) readCores(st) else emptyMap()
                 st to cs
             }
@@ -768,6 +799,11 @@ internal class MainActivity:ComponentActivity(){
                 if(isDestroyed||isFinishing||!started||e!=epoch||pending)return@runOnUiThread
                 result.fold(onSuccess={(st,cs)->
                     val old=status
+                    if(!st.freshStats() || st["pid"]!=old["pid"]){usageFrame=null;usageNames=emptyMap();nextUsage=0}
+                    if(route=="energy")report?.let{v->
+                        usageFrame=v.first;usageNames=v.second;usageFull=v.third
+                        nextUsage=SystemClock.elapsedRealtime()+if(v.first==null || v.first!!.all.ms<1000L)2500L else 14500L
+                    }
                     val rows=readings
                     if(old["pid"]!=st["pid"])historyHz.clear()
                     status=st;currentError=""
@@ -912,7 +948,7 @@ internal class MainActivity:ComponentActivity(){
         installed=emptyList();appsState.loaded=false;appsState.entries=emptyList();appsState.appModes=emptyMap();appsState.installed=emptyList();appsState.whitelist=emptyList()
         logs="";undo=null;demoSample();tab(0);render(false)
     }
-    val verbs=setOf("status","conf_get","conf_sync","conf_export","conf_import_many","conf_set_many","about","cores",
+    val verbs=setOf("usage_report","usage_history","status","conf_get","conf_sync","conf_export","conf_import_many","conf_set_many","about","cores",
         "games_list","games_suggest","modes_list","cat_get","app_scene_set","apps_list","builtin_white","labels","modes_set","modes_del",
         "ds_get","ds_state","ds_set","ds_white_add","ds_white_del","ds_seed_builtin","fas_game","fas_games","cat_set","cat_set_many",
         "preset_get","preset_apply","ktune_info","log_export","logs","ovr_show","ovr_clear","reset_all","pause","resume","restart","safemode_off",

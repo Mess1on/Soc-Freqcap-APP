@@ -15,6 +15,7 @@ internal fun Fields.standby(key:String):Double? {
 internal fun MainActivity.drawMonitor(){
     val s=status
     if(route=="energy"){
+        powerDashboard()
         val meter=s.meterFrame()
         if(meter!=null) energyDiagnostics(meter)
         fun elapsed(key:String):String{
@@ -25,8 +26,8 @@ internal fun MainActivity.drawMonitor(){
         if(meter==null){
         section("亮屏日用",if(live)"本次运行" else "守护未运行")
         card {
-            bodyText(this,rate?.let{"$it mW"}?:"暂无有效样本",28,accent)
-            row(this,"累计耗电",if(live)elapsed("on") else "—",if(rate!=null)String.format(Locale.ROOT,"%.3f Wh",s.number("energy_mj")/3600000.0) else "—")
+            bodyText(this,rate?.let{"${it*packMode.factor} mW"}?:"暂无有效样本",28,accent)
+            row(this,"累计耗电",if(live)elapsed("on") else "—",if(rate!=null)String.format(Locale.ROOT,"%.3f Wh",s.number("energy_mj")*packMode.factor/3600000.0) else "—")
         }
         }
         section("待机耗电","电量计")

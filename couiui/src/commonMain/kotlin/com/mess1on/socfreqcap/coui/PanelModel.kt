@@ -50,6 +50,7 @@ class PageModel(
     val rows: List<Element>, val wallpaper: ImageBitmap? = null, val wallpaperAlpha: Float = 1f,
     val focusX: Float = 0f, val focusY: Float = 0f, val cardOpacity: Float = 1f,
     val onTab: (Int) -> Unit, val onBack: () -> Unit, val onRefresh: (() -> Unit)? = null,
+    val powerActions:(@Composable ()->Unit)?=null,
     val onControlSearch: (() -> Unit)? = null,
     val search: ((String) -> List<Element>)? = null,
     val tabLabels: List<String>, val paneKey: String, val backWithinPage: Boolean,

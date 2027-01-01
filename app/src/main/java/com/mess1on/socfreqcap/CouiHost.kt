@@ -135,7 +135,14 @@ internal class CouiHost(private val ui: MainActivity) {
             focusY = ((paper?.style?.focusY ?: 50) - 50) / 50f,
             cardOpacity = (paper?.style?.cards ?: 100) / 100f,
             onTab = { if (epoch == from) tab(it) }, onBack = { if (epoch == from) back() },
-            onRefresh = if (route.isControlPage() || route in setOf("home", "monitor", "energy", "logs", "readback")) ::refreshPage else null,
+            powerActions=if(route=="energy"||route=="energy_record") ({
+                for(action in listOf("power-history","power-delete")) {
+                    key(action,from,dark,ink){AndroidView(factory={iconButton(action,getString(if(action=="power-history")R.string.ph_title else R.string.ph_remove)){
+                        if(epoch==from && !busy){if(action=="power-history")showPowerHistory() else removePowerRecord()}
+                    }.apply{minimumWidth=dp(44);minimumHeight=dp(48)}})}
+                }
+            }) else null,
+            onRefresh = if (route.isControlPage() || route in setOf("home", "monitor", "logs", "readback")) ::refreshPage else null,
             search = when {
                 route == "apps" || route == "white" -> { q ->
                     if (epoch == from) couiBookSearch(q) else emptyList()

@@ -57,6 +57,8 @@ internal class SymbolView(context:Context,val glyph:String,color:Int,private val
             "game"->{moveTo(7f,6f);lineTo(17f,6f);quadTo(21f,6f,22f,17f);cubicTo(22f,21f,19f,21f,16f,16f);lineTo(8f,16f);cubicTo(5f,21f,2f,21f,2f,17f);quadTo(3f,6f,7f,6f);line(6,11,10,11);line(8,9,8,13);ring(15f,12f,.35f);ring(18f,10f,.35f)}
             "sliders"->{line(3,7,6,7);ring(9f,7f,3f);line(12,7,21,7);line(3,17,12,17);ring(15f,17f,3f);line(18,17,21,17)}
             "gauge"->{arcTo(RectF(2.5f,4.5f,21.5f,23.5f),150f,240f,true);line(12,14,17,9);ring(12f,14f,1f);line(6,19,18,19)}
+            "power-history"->{box(3,3,15,18,3f);line(7,8,14,8);line(7,12,10,12);ring(16.5f,16.5f,5.2f);line(16,14,16,17,19,18)}
+            "power-delete"->{line(3,6,21,6);line(9,6,9,3,15,3,15,6);line(5,6,6,21,18,21,19,6);line(10,10,10,17);line(14,10,14,17)}
             "clock"->{ring();line(12,7,12,12,16,14)}
             "star","spark"->{moveTo(10f,4f);quadTo(11f,12f,18f,13f);quadTo(11f,14f,10f,22f);quadTo(9f,14f,2f,13f);quadTo(9f,12f,10f,4f);close();line(19,2,19,8);line(16,5,22,5)}
             "leaf"->{moveTo(21f,3f);cubicTo(22f,19f,13f,24f,6f,18f);cubicTo(1f,12f,5f,6f,13f,6f);quadTo(19f,5f,21f,3f);close();line(3,21,14,11)}

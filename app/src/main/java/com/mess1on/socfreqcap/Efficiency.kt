@@ -13,14 +13,14 @@ internal data class AxisTime(val id:Int,val reason:String,val goal:Long,val actu
     val validMs:Long,val ownMs:Long,val equalMs:Long,val lowerOrVetoMs:Long) {
     val ownedPct:Double? get()=if(validMs>=10000) 100.0*ownMs/validMs else null
 }
-private fun String.counts(n:Int):List<Long>? {
+internal fun String.counts(n:Int):List<Long>? {
     val parts=split(','); if (parts.size!=n) return null
     return parts.map { v ->
         if(v.isEmpty()||v.length>17||v.any{it !in '0'..'9'})return null
         v.toLongOrNull() ?: return null
     }
 }
-private fun Fields.freshStats() = running() && this["health_state"]=="fresh" && number("snapshot_ms")>0L
+internal fun Fields.freshStats() = running() && this["health_state"]=="fresh" && number("snapshot_ms")>0L
 internal fun Fields.meterFrame():MeterFrame? {
     if(!freshStats()) return null
     val row=get("eff_energy")?:return null
@@ -80,11 +80,12 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
         "charging" ->R.string.ef_charging; "uncalibrated"->R.string.ef_uncalibrated
         "warmup"->R.string.ef_warm; else->R.string.ef_unknown
     }
+
     section(getString(R.string.ef_meter),getString(label))
     card {
         for((title,b) in listOf(R.string.ef_daily to m.lit, R.string.ef_dark to m.dark)){
-            val power=b.watts?.let{String.format(Locale.ROOT,"%.3f W",it)}?:"—"
-            val detail=b.joules?.let{String.format(Locale.ROOT,"%.1f J · %s",it,sec(b.ms))}?:getString(R.string.ef_unavailable)
+            val power=b.watts?.let{String.format(Locale.ROOT,"%.3f W",it*packMode.factor)}?:"—"
+            val detail=b.joules?.let{String.format(Locale.ROOT,"%.1f J · %s",it*packMode.factor,sec(b.ms))}?:getString(R.string.ef_unavailable)
             row(this,getString(title),detail,power)
         }
         row(this,getString(R.string.ef_gaps),getString(R.string.ef_refresh),m.gaps.toString(),icon="refresh",enabled=!busy){ refreshPage() }
@@ -107,6 +108,9 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
         note(getString(R.string.ef_caps_help))
     }
     shadowDiagnostics(s)
+    s.ecoEvidence()?.let { e ->
+        rowEvidence(e)
+    }
     val events=s.eventCounts()?:return
     section(getString(R.string.ef_cost),getString(R.string.ef_session))
     card {
@@ -119,6 +123,7 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
             row(this,getString(R.string.ef_wm_reason),getString(R.string.ef_wm_counts,c[3],c[0],c[1],c[2],c[4]))
             if(c[5]>0)row(this,getString(R.string.ef_peak),getString(R.string.ef_peak_counts,c[5],c[6]))
         }
+        s.wakeFilter()?.let { row(this,getString(R.string.dp_filter),getString(R.string.dp_filter_note),it.toString()) }
         row(this,getString(R.string.ef_merges),getString(R.string.ef_merges_note),events[0].toString())
         row(this,getString(R.string.ef_slow),getString(R.string.ef_slow_note),events[1].toString())
         val ids=listOf(R.string.ef_window,R.string.ef_input,R.string.ef_power,R.string.ef_camera)
@@ -127,4 +132,24 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
         }}
     }
     note(getString(R.string.ef_cost_help))
+}
+
+/** Diagnostic counters never confer control. Accept P6/P7 without this tail. */
+internal fun Fields.ecoEvidence():List<Long>? {
+    if(!freshStats())return null
+    val a=get("eff_eco")?.counts(16)?:return null
+    if(a.take(4).any { it>65535 } || (a[2] and a[0])!=a[2] || (a[2] and a[1])!=a[2]
+        || (a[3] and a[2])!=a[3] || a[5]>a[4] || a[7]>a[4])return null
+    val p=get("eff_pair")?.counts(3)?:return null
+    if(p[2]>p[1] || p[1]>p[0]/4)return null
+    return a+p
+}
+private fun MainActivity.rowEvidence(e:List<Long>) {
+    fun domains(mask:Long)=(0..15).filter{mask and (1L shl it)!=0L}.joinToString(" / "){"P"+it}.ifEmpty{"—"}
+    card {
+        row(this,getString(R.string.eco_domains),getString(R.string.eco_model_info,domains(e[2])),domains(e[0]))
+        row(this,getString(R.string.eco_guard),getString(R.string.eco_guard_count,e[8],e[12],e[14]))
+        row(this,getString(R.string.eco_probe),getString(R.string.eco_probe_count,e[9],e[10],e[11]))
+        row(this,getString(R.string.eco_pair),getString(R.string.eco_pair_count,e[16],e[17],e[18]))
+    }
 }

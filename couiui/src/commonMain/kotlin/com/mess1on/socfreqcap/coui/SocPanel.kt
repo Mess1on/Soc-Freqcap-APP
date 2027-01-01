@@ -208,6 +208,7 @@ private fun ScreenPage(
         topBarSearchState = if (searchable) search else null,
         snackbarHostState = snackbar,
         actions = {
+            page.powerActions?.invoke()
             page.onControlSearch?.let { open ->
                 IconButton(onClick = open, enabled = !busy) { Icon(COUIIcons.Search, stringResource(Res.string.shell_controls_search)) }
             }
