@@ -4,6 +4,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PowerSessionTest {
+    @Test fun dashboardWidthUsesAvailableSpaceAndFontScale(){
+        assertEquals(4,summaryColumns(320f,1f))
+        assertEquals(2,summaryColumns(260f,1f))
+        assertEquals(2,summaryColumns(320f,1.3f))
+        assertEquals(4,summaryColumns(440f,1.4f))
+    }
     private val raw="""usage_token=42,54899
 usage_time=2200000
 usage_sensors=3955000,326,65

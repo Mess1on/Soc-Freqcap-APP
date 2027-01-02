@@ -178,6 +178,17 @@
     <string name="kt_pending">待保存：%1$s</string>
     <string name="kt_reset_pending">待保存：恢复自动</string>
     <string name="kt_saver">WALT 小核升频间隔 750 µs，其他核心 1000 µs；sugov_ext 为 1000 µs。</string>
+    <string name="gpu_inactive">采样时未活动</string>
+    <string name="gpu_asleep">采样时空闲</string>
+    <string name="boost_scope">抑制低负载抬频，不关闭 GPU 电源。游戏、满血、相机和熄屏时交还系统。</string>
+    <string name="boost_held">已降低下限</string>
+    <string name="boost_low">下限已满足</string>
+    <string name="boost_checking">正在确认下限</string>
+    <string name="boost_transient">系统临时抬频，暂不干预</string>
+    <string name="boost_yielded">检测到外部改写，已让步</string>
+    <string name="boost_conflict">节点不匹配或被其他服务改写，已让步</string>
+    <string name="boost_smart">仅其他核心选项限固定模式</string>
+    <string name="boost_idle">当前未接管</string>
     <string name="gpu_live">实时 %1$s</string>
     <string name="gpu_steps">%1$d 档</string>
     <string name="gpu_observed">仅检测</string>

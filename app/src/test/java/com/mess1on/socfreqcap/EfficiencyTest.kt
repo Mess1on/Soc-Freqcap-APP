@@ -22,6 +22,17 @@ class EfficiencyTest {
         eff_events=6,2
         eff_query_0=9,1,300
     """.trimIndent())
+    @Test fun recoveryCountsNeverPromoteStaleOrContradictoryFrames(){
+        val dark=s+fields("screen=off\ncontrol_action=handoff\nhandoff_pending=1\nhandoff_submitted=1\neff_restore=12,4,27,1\neff_pace=500,21")
+        assertEquals(listOf(12L,4L,27L,1L),dark.restoreActivity());assertEquals(listOf(500L,21L),dark.windowWaits())
+        assertNull(s.restoreActivity());assertNull(s.windowWaits())
+        for(invalid in listOf("eff_restore" to "1,2,3,2","eff_restore" to "1,0,1","eff_restore" to "0,0,0,1",
+            "eff_restore" to "1,-1,0,0","health_state" to "stale","screen" to "on","handoff_pending" to "0","handoff_submitted" to "0")){
+            assertNull((dark+invalid).restoreActivity())
+        }
+        assertEquals(0L,(s+("eff_restore" to "3,2,1,0")).restoreActivity()?.last())
+        assertNull((dark+("health_state" to "stale")).windowWaits())
+    }
     @Test fun routesAreOptionalAndBoundedByTheirSource(){
         val updated=s+("eff_routes" to "1,2,0,6,0,3,1")
         assertEquals(listOf(1L,2L,0L,6L,0L,3L,1L),updated.routeStats());assertNull(s.routeStats())

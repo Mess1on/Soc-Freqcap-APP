@@ -114,6 +114,7 @@ internal fun MainActivity.frequencyPage() {
         val capsChanged = patch.keys.any { it !in coreLabels }
         val valid = patch.all { (key, value) ->
             when (key) {
+                "GPU_BOOST_OFF" -> boostEditable && key in conf && value in setOf("0","1")
                 in coreLabels -> fixedToolsEditable && key in conf && value in setOf("0", "1") &&
                     (key != "KT_CPUSET" || (value == "0" && patch["BIG_OFFLINE"] == "1"))
                 "PERF_STRENGTH" -> pCap && !restrictedCpu && key in conf && value.toIntOrNull() in 30..100

@@ -5,6 +5,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SnapshotTest {
+    @Test fun separateSystemAndHardwareFloorsNeverAssumeTheLowestTableEntry() {
+        val a=fields("cpu_0=2400000\ncpu_hw_min_khz_0=300000\ncpu_min_khz_0=633600\ncpu_max_khz_0=1800000\ncpu_cur_khz_0=960000\nfg=my.private.app")
+        val s=a.cpuFloorSummary()
+        assertTrue(s.contains("硬件最低 300 MHz") && s.contains("系统下限 633.6 MHz") && s.contains("实时 960 MHz"))
+        assertFalse(s.contains("my.private"))
+        assertTrue((a-"cpu_hw_min_khz_0").cpuFloorSummary().contains("硬件最低未上报"))
+        assertTrue((a+("cpu_min_khz_0" to "300000")).cpuFloorSummary().contains("与硬件最低一致"))
+        assertTrue((a+("cpu_min_khz_0" to "2000000")).cpuFloorSummary().contains("读数不一致"))
+    }
     @Test fun kernelRowsUseLiveValuesAndKeepEveryPolicy() {
         val raw = "ktinfo=2\npolicy=policy0\twalt\t0,250,500,0,1\t0,0,0,0,1\t90,95,95,0,1\n" +
             "policy=policy6\tschedutil\t1000,0,500,0,1\t-\t-\npolicy=invalid"

@@ -441,6 +441,7 @@ internal class MainActivity:ComponentActivity(){
         if (route == "threads" && interceptRuleBack()) return
         val page = history.last()
         val closingRecord=route=="energy_record"
+        if(route=="energy")energyDetails=false
         if (navigation.back()) {
             if(closingRecord){historicFrame=null;historicNames=emptyMap();nextUsage=0}
             backPreview.popped(route)
@@ -763,7 +764,8 @@ internal class MainActivity:ComponentActivity(){
     internal var usageNames:Map<String,String> = emptyMap()
     internal var usageFull=0L
     internal var usageGame=false
-    internal var usageApps=true
+    internal var usageApps=false
+    internal var energyDetails=false
     internal var historicFrame:PowerSession?=null
     internal var historicNames:Map<String,String> = emptyMap()
     internal var nextUsage=0L

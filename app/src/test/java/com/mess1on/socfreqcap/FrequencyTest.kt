@@ -100,6 +100,16 @@ gpu_cap=420000000,382000000,1200000000,2,0""")
         assertTrue(runCatching{kinLearning(cfg+(HISTORY_KEY to "-2"))}.isFailure)
     }
     private val fixed = fields("alive=1\ncpu_downonly=1\ncpu_control=downonly\ncap_only=1\nstrat=0")
+    @Test fun smartFloorRequiresSpecificRuntimeGrantAndKnownBackend() {
+        val st=fixed+mapOf("strat" to "1","r4_boost" to "1","r4_boost_scene" to "1","gbo_src" to "ged")
+        val cfg=mapOf("STRATEGY" to "smart","GPU_BOOST_OFF" to "0","BIG_MIN" to "0")
+        val update=mapOf("GPU_BOOST_OFF" to "1")
+        assertTrue(st.restrictedSaveAllowed(cfg,update))
+        for(k in listOf("r4_boost","r4_boost_scene","gbo_src")) assertFalse((st-k).restrictedSaveAllowed(cfg,update))
+        assertFalse(st.restrictedSaveAllowed(cfg,update+("BIG_MIN" to "1")))
+        assertFalse(st.restrictedSaveAllowed(cfg+("STRATEGY" to "cap"),update))
+        assertFalse(st.restrictedImportAllowed("GPU_BOOST_OFF","1"))
+    }
     @Test fun r4GrantsAreIndependentAndNeverImported() {
         val groups = mapOf(
             "r4_boost" to "GPU_BOOST_OFF", "r4_min" to "BIG_MIN", "r4_offline" to "BIG_OFFLINE",

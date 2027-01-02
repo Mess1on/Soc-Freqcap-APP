@@ -26,7 +26,7 @@ internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
         "tuning" -> listOf("kt_active", "kt_cpuset_state", "kt_cpuset_active", "ta_pending", "screen", "state")
         "threads" -> listOf("ta_scene", "ta_state", "ta_why", "ta_custom", "ta_rules_count", "state",
             "ta_active", "ta_candidates", "ta_pending", "ta_maint", "ta_io", "ta_render", "ta_work", "fas_exclusive")
-        "cfg_freq" -> listOf("r4_min_state", "r4_offline_state", "gbo", "gbo_detail")
+        "cfg_freq" -> listOf("r4_min_state", "r4_offline_state", "gbo", "gbo_detail", "gbo_src", "r4_boost_scene")
         "limiter" -> listOf("lim", "lmwhy", "lmsrc")
         "fas" -> listOf("fas_state", "fas_reason", "fas_effective", "fas_pending", "fas_policy", "fas_actual",
             "fas_fps", "fas_last_pkg", "fas_last_avg", "fas_last_low", "fas_last_applied")

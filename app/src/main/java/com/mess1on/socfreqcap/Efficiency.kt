@@ -58,6 +58,17 @@ internal fun Fields.routeStats():List<Long>? {
     val probes=queryCost(0)?.firstOrNull()?:return null
     return get("eff_routes")?.counts(7)?.takeIf { it[6]<=it[5] && it.take(5).sum()<=probes }
 }
+/** A pending handback can require many checks but just one accepted store.
+ * Only expose well-formed counters from a fresh snapshot. */
+internal fun Fields.restoreActivity():List<Long>? {
+    if(!freshStats())return null
+    val n=get("eff_restore")?.counts(4)?:return null
+    if(n[3] !in 0L..1L || (n[0]==0L && n.drop(1).any{it!=0L}))return null
+    if(n[3]==1L && (this["handoff_pending"]!="1" || this["screen"]!="off" ||
+            this["control_action"]!="handoff" || this["handoff_submitted"]!="1"))return null
+    return n
+}
+internal fun Fields.windowWaits()=if(freshStats())get("eff_pace")?.counts(2) else null
 internal fun Fields.eventCounts()=if(freshStats())get("eff_events")?.counts(2) else null
 internal fun Fields.cpuTimes()=if(freshStats())get("eff_cost")?.counts(3)?.takeIf{it[2] in listOf(0L,1L,4L,16L,50L,100L,200L,350L,351L)} else null
 private fun reasonLabel(reason:String)=when(reason){
@@ -118,6 +129,13 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
             row(this,getString(R.string.ef_process),getString(R.string.ef_child,sec(c[1])),sec(c[0]))
             val tail=when(c[2]){0L->"—";351L->">350 ms";else->"≤${c[2]} ms"}
             row(this,getString(R.string.ef_p95),getString(R.string.ef_p95_desc),tail)
+        }
+        s.restoreActivity()?.let { c ->
+            row(this,getString(R.string.ef_restore),getString(R.string.ef_restore_counts,c[0],c[1],c[2]),
+                if(c[3]==1L)getString(R.string.ef_restore_hold) else "")
+        }
+        s.windowWaits()?.let { c->
+            row(this,getString(R.string.ef_pace),getString(R.string.ef_pace_counts,c[0],c[1]))
         }
         s.routeStats()?.let { c ->
             row(this,getString(R.string.ef_wm_reason),getString(R.string.ef_wm_counts,c[3],c[0],c[1],c[2],c[4]))

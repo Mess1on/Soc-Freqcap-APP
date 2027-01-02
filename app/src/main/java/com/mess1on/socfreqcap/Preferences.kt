@@ -93,7 +93,7 @@ private fun MainActivity.accessPage(){
             }
             toggle(this,"辅助前台识别","允许守护使用本机窗口提示",conf["FG_ACC"]=="1",ready && "FG_ACC" in conf){save(mapOf("FG_ACC" to if(it)"1" else "0"))}
         }
-        toggle(this,"窗口复核节流","减少不必要的前台轮询",conf["PROBE_CADENCE"]=="1",ready && "PROBE_CADENCE" in conf){save(mapOf("PROBE_CADENCE" to if(it)"1" else "0"))}
+        toggle(this,"窗口复核节流","固定限频轻载稳定时延长等待；发生切换时复查。关闭后使用常规巡检。",conf["PROBE_CADENCE"]=="1",ready && "PROBE_CADENCE" in conf){save(mapOf("PROBE_CADENCE" to if(it)"1" else "0"))}
     }
     note(if(BuildConfig.SOC_PREVIEW)"独立包不注册第二套游戏识别服务，不影响原版的授权。" else "服务仅使用窗口包名、范围与焦点等信号，不采集界面文字。由设备与维护中的显式开关控制最近任务卡片，仍可从桌面进入。")
 }
@@ -193,6 +193,12 @@ internal fun MainActivity.drawSettings(destination: String){
                 }
                 row(this,"守护与配置","运行控制、备份和恢复",icon=if(coui)"power" else "sliders", link = true){go("manage","守护与配置")}
                 row(this,getString(R.string.ia_logs),icon="log",link=true){go("logs",getString(R.string.ia_logs))}
+                row(this,"CPU 频率下限","对照硬件最低、系统下限和当前上限",icon="cpu",enabled=ready && !busy && !demo){
+                    fetch("读取 CPU 频率",{fields(api("status")).cpuFloorSummary()}){showText("CPU 频率下限",it)}
+                }
+                row(this,"导出适配包","CPU／GPU 节点与频率表 · 仅保存到本机",icon="link",enabled=ready && !busy){
+                    exportAdaptation()
+                }
             }
             section("版本")
             card {

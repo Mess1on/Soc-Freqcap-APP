@@ -204,6 +204,30 @@ private fun Fields.livePolicyKHz(id:String,peak:Long):Long {
     }.map { policyKHz("corehz_$it",peak) }.filter { it in 1000L..max }.maxOrNull() ?: -1L
 }
 
+/** One explicit status call, no polling or extra permissions. A missing
+ * hardware floor is not the first entry in the frequency list. */
+internal fun Fields.cpuFloorSummary():String {
+    val rows=(0..15).mapNotNull { id ->
+        val peak=number("cpu_$id")
+        if(peak !in 1_000L..10_000_000L)return@mapNotNull null
+        val hw=policyKHz("cpu_hw_min_khz_$id",peak)
+        val min=policyKHz("cpu_min_khz_$id",peak)
+        val max=policyKHz("cpu_max_khz_$id",peak)
+        val cur=policyKHz("cpu_cur_khz_$id",peak)
+        fun pretty(n:Long)=if(n>0) formatFrequencyMHz(n,FrequencyKind.CPU)+" MHz" else "—"
+        val note=when {
+            min<0 || max<0 -> "读数不全"
+            min>max || hw>min -> "读数不一致，请刷新"
+            hw<0 -> "硬件最低未上报"
+            min>hw -> "系统下限较高"
+            else -> "与硬件最低一致"
+        }
+        "policy$id · $note\n硬件最低 ${pretty(hw)}　系统下限 ${pretty(min)}\n当前上限 ${pretty(max)}　实时 ${pretty(cur)}"
+    }
+    if(rows.isEmpty())return "当前设备没有可核验的 CPU 频域。"
+    return rows.joinToString("\n\n")+"\n\n下限是驱动允许的最低频率，不是实时频率。R1 只管理 CPU 上限。触摸、应用启动、充电或其他调度策略都可能改变下限；单次读数无法定位来源。"
+}
+
 private fun Fields.cpuDomain(id:String,name:String,peak:Long):Domain {
     val max=policyKHz("cpu_max_khz_$id",peak)
     val min=policyKHz("cpu_min_khz_$id",peak)

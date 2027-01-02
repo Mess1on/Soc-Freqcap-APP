@@ -63,8 +63,26 @@ internal val coreLabels = mapOf(
     "KT_CPUSET" to R.string.core_cpuset,
 )
 
+internal val MainActivity.boostEditable get()=fixedToolsEditable ||
+    (pSmart && status["strat"]=="1" && status.offersControl("r4_boost") && status["r4_boost_scene"]=="1" &&
+        status["gbo_src"] in setOf("kgsl","ged","devfreq"))
+
+private fun MainActivity.boostSummary(): String {
+    val src=when(status["gbo_src"]){"kgsl"->"KGSL";"devfreq"->"devfreq";"ged"->"GED";else->null}
+    val hint=getString(R.string.boost_scope)
+    if(src==null || conf["GPU_BOOST_OFF"]!="1") return hint
+    val detail=when(status["gbo"]){
+        "active"->if(status["gbo_detail"]=="held") R.string.boost_held else R.string.boost_low
+        "checking"->R.string.boost_checking
+        "transient"->R.string.boost_transient
+        "yielded"->R.string.boost_yielded
+        "blocked"->R.string.boost_conflict
+        else->R.string.boost_idle
+    }
+    return "$src · ${getString(detail)}\n$hint"
+}
 internal fun MainActivity.coreControls(f: PolicyForm) {
-    section(getString(R.string.core_title), if (pCap) "" else getString(R.string.ia_fixed_only))
+    section(getString(R.string.core_title), when {pCap->"";boostEditable->getString(R.string.boost_smart);else->getString(R.string.ia_fixed_only)})
     val boost = !capOnly || status.offersControl("r4_boost")
     val offline = !capOnly || status.offersControl("r4_offline")
     val minimum = !capOnly || status.offersControl("r4_min")
@@ -83,12 +101,12 @@ internal fun MainActivity.coreControls(f: PolicyForm) {
                 switching -> getString(R.string.core_group_switch)
                 else -> detail
             }
-            toggle(this, title, hint, f.on(key), canSwitch && f.canEdit && fixedToolsEditable && key in conf) { on ->
+            toggle(this, title, hint, f.on(key), canSwitch && f.canEdit && (if(key=="GPU_BOOST_OFF") boostEditable else fixedToolsEditable) && key in conf) { on ->
                 if (on && other != null) f.put(other, "0", "0")
                 f.stage(key, if (on) 1 else 0, 0)
             }
         }
-        control("GPU_BOOST_OFF", "抑制低负载抬频，游戏、满血和熄屏时交还系统。", boost)
+        control("GPU_BOOST_OFF", boostSummary(), boost)
         control("BIG_OFFLINE", "日常关闭超大核，游戏或满血时恢复在线。", offline, "BIG_MIN".takeIf { minimum })
         control("BIG_MIN", "保持核心在线，将超大核上限限制到最低可用频点。", minimum, "BIG_OFFLINE".takeIf { offline })
         if (capOnly && !boost && !offline && !minimum) body(this, "当前守护不接管 Boost、核心在线状态或最低频率。旧配置不会生效。")

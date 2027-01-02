@@ -7,6 +7,10 @@ import android.view.View
 import android.widget.LinearLayout
 import android.text.TextUtils
 import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.mess1on.socfreqcap.coui.InlineContent
 import com.mess1on.socfreqcap.coui.Entry
@@ -60,38 +64,88 @@ private class BatteryPlot(private val a:MainActivity,private val info:PowerSessi
         }
     }
 }
-private fun MainActivity.dashboardView(create:()->View){
-    if(!emitCoui(InlineContent { key(status["tick"],packMode,dark,accent,usageFrame?.at,historicFrame?.id) { AndroidView(factory={create()}) } }))page.addView(create(),lp().apply{bottomMargin=dp(9)})
+// InlineContent does not inherit the panel card modifier. A wrap-content
+// AndroidView measures a row of weighted children at its intrinsic width.
+private fun MainActivity.dashboardView(slot:String,create:()->View){
+    if(!emitCoui(InlineContent {
+        key(slot,route,status["tick"],packMode,dark,accent,usageFrame?.at,historicFrame?.id) {
+            AndroidView(factory={create()},modifier=Modifier.fillMaxWidth()
+                .padding(horizontal=16.dp).padding(bottom=16.dp))
+        }
+    }))page.addView(create(),lp().apply{bottomMargin=dp(9)})
+}
+
+// Decide from the actual card width, including split screen, not displayMetrics.widthPixels.
+internal fun summaryColumns(widthDp:Float,fontScale:Float):Int =
+    if(widthDp >= 280f * fontScale.coerceAtLeast(1f)) 4 else 2
+
+private fun MainActivity.summaryGrid(values:List<String>,titles:List<Int>):View {
+    val ui=this
+    val cells=values.mapIndexed { i,v ->
+        column().apply {
+            gravity=Gravity.CENTER_HORIZONTAL
+            setPadding(dp(2),0,dp(2),0)
+            addView(label(v,15,if(i==3)muted else accent,true).apply {
+                gravity=Gravity.CENTER;maxLines=1;ellipsize=TextUtils.TruncateAt.END
+                if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,16,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            },lp(-1,dp(26)))
+            addView(label(getString(titles[i]),12,muted).apply {
+                gravity=Gravity.CENTER;maxLines=1;ellipsize=TextUtils.TruncateAt.END
+                if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+            },lp(-1,dp(21)).apply{topMargin=dp(3)})
+        }
+    }
+    return object:LinearLayout(ui){
+        private var columns=0
+        init {orientation=VERTICAL;background=ui.round(ui.surface,20);setPadding(ui.dp(4),ui.dp(14),ui.dp(4),ui.dp(14))}
+        override fun onMeasure(widthMeasureSpec:Int,heightMeasureSpec:Int){
+            val width=View.MeasureSpec.getSize(widthMeasureSpec)-paddingLeft-paddingRight
+            val count=summaryColumns(width/resources.displayMetrics.density,resources.configuration.fontScale)
+            if(count!=columns){
+                columns=count
+                for(i in 0 until childCount)(getChildAt(i) as LinearLayout).removeAllViews()
+                removeAllViews()
+                cells.chunked(count).forEachIndexed { index,group ->
+                    val line=ui.horizontal().apply{isBaselineAligned=false}
+                    group.forEach{line.addView(it,ui.lp(0,-2,1f))}
+                    addView(line,ui.lp().apply{if(index>0)topMargin=ui.dp(12)})
+                }
+            }
+            super.onMeasure(widthMeasureSpec,heightMeasureSpec)
+        }
+    }
 }
 
 internal fun MainActivity.powerDashboard(){
     val archived=route=="energy_record"
     val st=if(archived)emptyMap<String,String>() else status
-    val d=st.dailyPower();val pack=packMode
+    val pack=packMode
     val f=if(archived)historicFrame else usageFrame?.takeIf{ready && st.freshStats() && st.number("pid")==it.pid && android.os.SystemClock.elapsedRealtime()-it.at in 0..45000}
     val level=st.number("batt").takeIf{it in 0..100}?.toInt()?:f?.pct
     if(archived)section(getString(R.string.ph_title),recordStamp(f?.id.orEmpty()))
     section(getString(R.string.ps_chart),level?.let{"$it%"}?:"—")
     if(f!=null) {
-        dashboardView {
+        dashboardView("curve") {
             column().also{box->
                 box.background=round(surface,20);box.setPadding(dp(11),dp(10),dp(11),dp(12))
                 box.addView(BatteryPlot(this,f),lp(-1,dp(208)))
                 val sensors=horizontal();box.addView(sensors,lp().apply{topMargin=dp(8)})
                 val meta=listOf(fmt("%.2f Wh",f.all.mj*pack.factor/3600000.0).takeIf{f.all.ms>0}?:"—",f.temperature.degrees(),f.volts?.let{fmt("%.3f V",it)}?:"—",if(archived)getString(R.string.ph_saved) else when(st["stat_power"]){"plugged"->getString(R.string.ps_plug);"on","off","sensor","handback"->getString(R.string.ps_unplug);else->"—"})
-                for(t in meta)sensors.addView(label(t,12,muted).apply{gravity=Gravity.CENTER},lp(0,-2,1f))
+                sensors.isBaselineAligned=false
+                for(t in meta)sensors.addView(label(t,12,muted).apply{
+                    gravity=Gravity.CENTER;maxLines=1;ellipsize=TextUtils.TruncateAt.END
+                    if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP)
+                },lp(0,dp(23),1f))
             }
         }
         val usageFull=f.fullUah
         val estimate=f.estimatedMs(usageFull,pack)
         val standby=if(f.id==null)st.standby("off") else if(f.idleMs>=600000 && f.idleUah>0)f.idleUah*3600.0/f.idleMs else null
         val idle=standby?.let{v->if(usageFull>0)fmt("%.1f%%/h",v*100000/usageFull)else fmt("%.0f mA",v)}?:"—"
-        dashboardView {
-            horizontal().also{box->box.background=round(surface,20);box.setPadding(dp(3),dp(14),dp(3),dp(14))
-                val values=listOf(f.all.watts(pack).powerLabel(),durationText(f.all.ms),estimate?.let{(if(f.all.ms<600000)"≈" else "")+durationText(it)}?:getString(if(f.all.ms<1000)R.string.dp_short else R.string.ph_no_est),idle)
-                val labels=listOf(R.string.ps_mean,R.string.ps_used,R.string.ps_estimate,R.string.ps_idle)
-                values.forEachIndexed{i,v->val col=column();box.addView(col,lp(0,-2,1f));col.addView(label(v,15,if(i==3)muted else accent,true).apply{gravity=Gravity.CENTER;maxLines=1;if(android.os.Build.VERSION.SDK_INT>=26)setAutoSizeTextTypeUniformWithConfiguration(10,16,1,android.util.TypedValue.COMPLEX_UNIT_SP)},lp(-1,dp(25)));col.addView(label(getString(labels[i]),12,muted).apply{gravity=Gravity.CENTER},lp().apply{topMargin=dp(4)})}
-            }
+        dashboardView("summary") {
+            val values=listOf(f.all.watts(pack).powerLabel(),durationText(f.all.ms),estimate?.let{(if(f.all.ms<600000)"≈" else "")+durationText(it)}?:getString(if(f.all.ms<1000)R.string.dp_short else R.string.ph_no_est),idle)
+            val labels=listOf(R.string.ps_mean,R.string.ps_used,R.string.ps_estimate,R.string.ps_idle)
+            summaryGrid(values,labels)
         }
     }else note(getString(R.string.ps_wait))
     if(!archived){
@@ -137,5 +191,4 @@ internal fun MainActivity.powerDashboard(){
         }
         note(getString(R.string.ps_explain))
     }
-    d?.let{dailyCard(it)}
 }

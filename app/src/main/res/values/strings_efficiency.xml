@@ -3,7 +3,7 @@
     <string name="ef_on">Screen on</string>
     <string name="ef_off">Screen off</string>
     <string name="ef_gap">Gap</string>
-    <string name="ef_warm">Starting</string>
+    <string name="ef_warm">Sampling</string>
     <string name="ef_charging">Plugged in</string>
     <string name="ef_uncalibrated">Check units</string>
     <string name="ef_unknown">Unknown</string>
@@ -12,7 +12,7 @@
     <string name="ef_gaps">Breaks</string>
     <string name="ef_refresh">Tap to refresh. Gaps are excluded.</string>
     <string name="ef_unavailable">Waiting for valid samples</string>
-    <string name="ef_meter_help">Energy and valid duration cover this daemon session only. Average power appears after 10 s. Daily use excludes games, cameras and handoffs. This is not a savings estimate.</string>
+    <string name="ef_meter_help">Energy and valid duration cover this daemon session only. Average power appears after 10 s. Daily use excludes games, cameras and handoffs. This is not a savings estimate. Screen-off intervals with no gauge tick wait for the next measured drop.</string>
     <string name="ef_caps">Cap evidence</string>
     <string name="ef_target">Goal / readback</string>
     <string name="ef_owned">Owned</string>
@@ -25,6 +25,11 @@
     <string name="ef_pending">Pending</string>
     <string name="ef_breakdown">Stable %1$s · owned %2$s · equal %3$s · constrained %4$s</string>
     <string name="ef_caps_help">Only consistent daily receipts count. Ownership uses stable time, shown after 10 s. Constraints include lower ceilings and vetoes. Equal alone is not proof.</string>
+    <string name="ef_restore">CPU cap handback</string>
+    <string name="ef_restore_counts">%1$d stores · %2$d retries deferred · %3$d read-only checks</string>
+    <string name="ef_restore_hold">Pending</string>
+    <string name="ef_pace">Screen-on window polling</string>
+    <string name="ef_pace_counts">%1$d waits extended · %2$d checks vetoed</string>
     <string name="ef_cost">Daemon activity</string>
     <string name="ef_session">Session</string>
     <string name="ef_merges">Merged early checks</string>
@@ -107,4 +112,7 @@
     <string name="eco_pair">Passive power comparison</string>
     <string name="eco_pair_count">Windows %1$d · matched %2$d · deferred %3$d</string>
     <string name="eco_limit_help">Opt-in only. A trial needs an owned CPU cap, a verified model and a working touch guard. Only event readiness is checked; no keys or coordinates are read.</string>
+    <string name="ps_diagnostics">Technical details</string>
+    <string name="ps_show">Show</string>
+    <string name="ps_hide">Hide</string>
 </resources>

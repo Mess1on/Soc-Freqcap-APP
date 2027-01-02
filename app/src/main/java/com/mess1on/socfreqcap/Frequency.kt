@@ -164,6 +164,8 @@ private fun allowedSceneValue(key: String, value: String): Boolean =
 
 /** Only manual edits may extend the old import allowlist. Never accept key prefixes. */
 internal fun Fields.restrictedConfigAllowed(key: String, value: String): Boolean {
+    if (key=="GPU_BOOST_OFF" && get("strat")=="1") return r4("r4_boost") &&
+        get("r4_boost_scene")=="1" && get("gbo_src") in setOf("kgsl","ged","devfreq") && value.inRange(0..1)
     if (key == "CHG_UNCAP") return r4("r4_charge") && value.inRange(0..1)
     if (key == "FAS_ENABLED") return value.inRange(0..1)
     if (key == "FAS_OBSERVE") return value == "1" || (value == "0" && r4Fas())
@@ -200,7 +202,9 @@ internal fun Fields.restrictedSaveAllowed(config: Fields, changes: Fields): Bool
     if (changes["FAS_OBSERVE"] == "0" && (changes["FAS_ENABLED"] != "1" || config["FAS_ENABLED"] != "0")) return false
     val extended = changes.any { (k, v) -> k != "CHG_UNCAP" && !restrictedImportAllowed(k, v) }
     val sceneOnly = changes.isNotEmpty() && changes.keys.all { it.isSceneKey() } && get("r4_scene") == "1"
-    if ((extended && !sceneOnly) || fas) {
+    val smartBoost=changes["GPU_BOOST_OFF"]!=null && config["STRATEGY"]=="smart" && get("strat")=="1" &&
+        changes.keys.all { it=="GPU_BOOST_OFF" || it=="GPU_PCT" || it in cpuTierTitles }
+    if ((extended && !sceneOnly && !smartBoost) || fas) {
         if (config["STRATEGY"] != "cap" || "STRATEGY" in changes || get("strat") == "1") return false
     }
     if (fas) {

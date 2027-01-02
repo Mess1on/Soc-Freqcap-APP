@@ -8,6 +8,14 @@ class ControlStateTest {
     private val live = fields("alive=1\npid=1234\nsf_options=1\ncap_only=1\ncpu_downonly=1\nstrat=0\ncpu_control=downonly\nhandoff_pending=0\nstate=normal\nscreen=on\nr4_kernel=1\nr4_cpuset=1\nkt_cpuset_presets=1\nr4_threads=1\nr4_offline=1\nr4_boost=1\nr4_min=1\nr4_limiter=1")
     private val gap = live + fields("cpu_control=pending\nstate=unknown\nreason=focus_wait\nscreen=unknown")
     private val conf = fields("STRATEGY=cap\nKERNEL_TUNE=2\nKT_CPUSET=0\nBIG_OFFLINE=0\nTHREAD_ALLOC=0")
+    @Test fun gpuBoostChangesRefreshTheCurrentFrequencyPage(){
+        val first=live+mapOf("gbo" to "checking","gbo_detail" to "settling","gbo_src" to "kgsl")
+        for (s in listOf("transient","yielded","blocked","active")) {
+            assertTrue(first.controlsChanged(first+("gbo" to s),"cfg_freq"))
+        }
+        assertTrue(first.controlsChanged(first+("gbo_detail" to "external"),"cfg_freq"))
+        assertFalse(first.controlsChanged(first,"cfg_freq"))
+    }
     @Test fun retiredSleepSwitchCannotBeWrittenOrImported() {
         val key = "DEEP_SLEEP_FREQ"
         for ((id, strategy) in listOf("0" to "cap", "1" to "smart")) {

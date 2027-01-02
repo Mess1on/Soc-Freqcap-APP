@@ -2,7 +2,7 @@
     <string name="sh_title">CPU efficiency study</string>
     <string name="sh_readonly">Read only</string>
     <string name="sh_guard">Protecting an app transition</string>
-    <string name="sh_protected">Scene protected</string>
+    <string name="sh_protected">Protected activity</string>
     <string name="sh_conflict">Other controls or new submission</string>
     <string name="sh_warmup">Establishing a baseline</string>
     <string name="sh_pressure">Pressure increased</string>

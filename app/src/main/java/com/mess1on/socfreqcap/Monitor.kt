@@ -17,7 +17,6 @@ internal fun MainActivity.drawMonitor(){
     if(route=="energy"){
         powerDashboard()
         val meter=s.meterFrame()
-        if(meter!=null) energyDiagnostics(meter)
         fun elapsed(key:String):String{
             val sec=s.number("stat_${key}_ms")/1000
             return if(sec<=0)"暂无样本" else if(sec<60)"$sec 秒" else "${sec/60} 分 ${sec%60} 秒"
@@ -37,6 +36,14 @@ internal fun MainActivity.drawMonitor(){
             }
         }
         note("两种状态各需至少 10 分钟有效放电。网络和后台负载不同，差值不代表模块净节电量。")
+        card {
+            row(this,getString(R.string.ps_diagnostics),value=getString(if(energyDetails) R.string.ps_hide else R.string.ps_show)){
+                energyDetails=!energyDetails;render()
+            }
+        }
+        if(!energyDetails)return
+        s.dailyPower()?.let { dailyCard(it) }
+        if(meter!=null)energyDiagnostics(meter)
         section("调控记录")
         card {for((key,title) in listOf("trials" to "按簇试降","releases" to "提前撤回","sleep_caps" to "深睡降频","gpu_yields" to "GPU Boost 让位")){
             if(!restrictedCpu || key=="gpu_yields")row(this,title,value=if(live)s.unitValue("stat_$key"," 次") else "—")

@@ -3,7 +3,7 @@
     <string name="ef_on">亮屏采集中</string>
     <string name="ef_off">熄屏采集中</string>
     <string name="ef_gap">采样中断</string>
-    <string name="ef_warm">建立基线</string>
+    <string name="ef_warm">采样中</string>
     <string name="ef_charging">外部供电</string>
     <string name="ef_uncalibrated">单位未确认</string>
     <string name="ef_unknown">证据不足</string>
@@ -12,7 +12,7 @@
     <string name="ef_gaps">采样分段</string>
     <string name="ef_refresh">点此刷新，断点之间不推算</string>
     <string name="ef_unavailable">等待有效样本</string>
-    <string name="ef_meter_help">仅统计本次守护运行中有效的放电区间。左侧为能量与有效时长，右侧为均功率，满 10 秒后显示。亮屏排除游戏、相机和交权区间。非模块节省量。</string>
+    <string name="ef_meter_help">仅统计本次守护运行中有效的放电区间。左侧为能量与有效时长，右侧为均功率，满 10 秒后显示。亮屏排除游戏、相机和交权区间。非模块节省量。熄屏时电量计未跳数的区间暂不计入，下降后再合并计算。</string>
     <string name="ef_caps">限频归属</string>
     <string name="ef_target">目标 / 回读</string>
     <string name="ef_owned">已确认持有</string>
@@ -25,6 +25,11 @@
     <string name="ef_pending">等待确认</string>
     <string name="ef_breakdown">稳定 %1$s · 持有 %2$s · 同值 %3$s · 限制 %4$s</string>
     <string name="ef_caps_help">仅按连续且一致的日用回执计时。持有率以有效时长为分母，满 10 秒显示；限制包含外部更低及投票阻止。与目标相同不代表模块生效。</string>
+    <string name="ef_restore">CPU 上限交还</string>
+    <string name="ef_restore_counts">恢复提交 %1$d 次 · 延后重写 %2$d 次 · 只读复查 %3$d 次</string>
+    <string name="ef_restore_hold">待回读</string>
+    <string name="ef_pace">亮屏窗口巡检</string>
+    <string name="ef_pace_counts">延长等待 %1$d 次 · 复核未通过 %2$d 次</string>
     <string name="ef_cost">守护开销</string>
     <string name="ef_session">本次运行</string>
     <string name="ef_merges">合并提前巡检</string>
@@ -107,4 +112,7 @@
     <string name="eco_pair">自然功耗对照</string>
     <string name="eco_pair_count">有效窗口 %1$d · 匹配 %2$d · 暂缓试降 %3$d</string>
     <string name="eco_limit_help">需手动开启。只在已持有的 CPU 域试降一档；缺少可核验模型或触摸退出信号时不试降。只检查输入设备是否有事件，不读取按键或坐标。</string>
+    <string name="ps_diagnostics">技术详情</string>
+    <string name="ps_show">展开</string>
+    <string name="ps_hide">收起</string>
 </resources>

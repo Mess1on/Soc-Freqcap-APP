@@ -178,6 +178,17 @@
     <string name="kt_pending">Pending: %1$s</string>
     <string name="kt_reset_pending">Pending: automatic</string>
     <string name="kt_saver">WALT: 750 µs for little cores, 1000 µs for other cores. sugov_ext: 1000 µs.</string>
+    <string name="gpu_inactive">Inactive at sample</string>
+    <string name="gpu_asleep">Idle at sample</string>
+    <string name="boost_scope">Reduces floor boosts without switching off the GPU. Releases for games, full power, camera or screen off.</string>
+    <string name="boost_held">Floor lowered</string>
+    <string name="boost_low">Floor already low</string>
+    <string name="boost_checking">Checking the frequency floor</string>
+    <string name="boost_transient">Temporary floor request; waiting</string>
+    <string name="boost_yielded">External change; yielded</string>
+    <string name="boost_conflict">Node mismatch or external change; yielded</string>
+    <string name="boost_smart">Other core options require fixed mode</string>
+    <string name="boost_idle">Not controlling</string>
     <string name="gpu_live">Live %1$s</string>
     <string name="gpu_steps">%1$d steps</string>
     <string name="gpu_observed">Read only</string>
