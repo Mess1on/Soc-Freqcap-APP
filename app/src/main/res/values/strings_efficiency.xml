@@ -111,7 +111,7 @@
     <string name="eco_probe_count">Veto shortcuts %1$d · dark checks %2$d · hint changes %3$d</string>
     <string name="eco_pair">Passive power comparison</string>
     <string name="eco_pair_count">Windows %1$d · matched %2$d · deferred %3$d</string>
-    <string name="eco_limit_help">Opt-in only. A trial needs an owned CPU cap, a verified model and a working touch guard. Only event readiness is checked; no keys or coordinates are read.</string>
+    <string name="eco_limit_help">Touch, a load increase or expiry cancels the trial. No trial during charging, games or camera use, or with insufficient evidence. Lower system caps take priority.</string>
     <string name="ps_diagnostics">Technical details</string>
     <string name="ps_show">Show</string>
     <string name="ps_hide">Hide</string>

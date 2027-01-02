@@ -711,7 +711,6 @@ private fun label09(text: String): StringResource? = when (text) {
     "调节深度空闲" -> Res.string.biz_composite_tune_deep_idle
     "调节轻度使用" -> Res.string.biz_composite_tune_light_use
     "调频域未确认" -> Res.string.biz_policy_game_status_frequency_domain_unconfirmed
-    "辅助调速" -> Res.string.biz_monitor_auxiliary_governor
     "阅读分类" -> Res.string.biz_composite_reading_category
     "预设不可用" -> Res.string.biz_policy_cap_preset_unavailable
     else -> null
@@ -773,7 +772,6 @@ private fun label10(text: String): StringResource? = when (text) {
     "调节值超出范围" -> Res.string.biz_policy_cap_tuning_value_out_of_range
     "超大核上限" -> Res.string.biz_composite_prime_core_cap
     "超大核离线" -> Res.string.biz_policy_cap_take_prime_cores_offline
-    "辅助调速器" -> Res.string.biz_policy_global_auxiliary_governor
     "采样中" -> Res.string.biz_policy_game_status_sampling
     "需开启六态包络和学习" -> Res.string.biz_studio_data_enable_the_six_state_envelope_and_learning
     "预览本机更改" -> Res.string.biz_kin_studio_preview_local_changes
@@ -798,7 +796,7 @@ private fun label11(text: String): StringResource? = when (text) {
     "大核上限" -> Res.string.biz_studio_data_prime_core_cap
     "学习置信度" -> Res.string.biz_monitor_learning_confidence
     "安装" -> Res.string.biz_preferences_installation
-    "安静时按各簇余量试降，触屏通知即撤回。视频最多中档，辅助调速器优先。" -> Res.string.biz_policy_cap_when_idle_try_lowering_caps_based_on
+    "持续轻载时短暂降一档，触摸或负载回升即撤回。" -> Res.string.biz_policy_cap_when_idle_try_lowering_caps_based_on
     "帧率余量" -> Res.string.biz_policy_fas_frame_rate_margin
     "建议格式或可调轴不匹配，没有写入。" -> Res.string.biz_kin_advice_invalid_suggestion_format_or_mismatched_tuning_axes
     "性能强度" -> Res.string.biz_policy_cap_performance_level
@@ -874,7 +872,7 @@ private fun label12(text: String): StringResource? = when (text) {
     "正在读取桌面应用…" -> Res.string.biz_apps_book_loading_launcher_apps
     "缺少游戏？在应用页设置游戏场景后重扫" -> Res.string.biz_policy_rule_pages_missing_a_game_set_its_scenario_to
     "自动" -> Res.string.biz_policy_fas_auto
-    "辅助调速器优先" -> Res.string.biz_dynamic_status_auxiliary_governor_takes_priority
+    "动态封顶优先" -> Res.string.biz_dynamic_status_auxiliary_governor_takes_priority
     "退出安全模式 · 已提交" -> Res.string.biz_composite_exit_safe_mode_submitted
     "部分生效" -> Res.string.biz_policy_game_status_partially_applied
     "阅读 · 上限" -> Res.string.biz_composite_reading_caps
@@ -1365,7 +1363,7 @@ private fun label20(text: String): StringResource? = when (text) {
     "视频、社交、阅读、新闻和音频" -> Res.string.biz_kin_studio_video_social_reading_news_and_audio
     "调度模式已变化，请返回策略页刷新。" -> Res.string.biz_kin_hardware_scheduling_mode_changed_return_to_policies_and
     "调度模式已改变，请返回策略页刷新。" -> Res.string.biz_kin_advice_scheduling_mode_changed_return_to_policies_and
-    "辅助调速、低电与夜间、系统优化" -> Res.string.biz_policy_auxiliary_governor_low_battery_nighttime_and_system
+    "动态封顶、低电与夜间、系统优化" -> Res.string.biz_policy_auxiliary_governor_low_battery_nighttime_and_system
     "运行控制" -> Res.string.biz_preferences_runtime_controls
     "运行日志" -> Res.string.biz_preferences_runtime_logs
     "运行状态" -> Res.string.biz_preferences_runtime_status

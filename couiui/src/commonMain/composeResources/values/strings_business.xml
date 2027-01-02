@@ -235,7 +235,7 @@
     <string name="biz_dynamic_status_cooling_down">Cooling down</string>
     <string name="biz_dynamic_status_high_cpu_queue_pressure">High CPU queue pressure</string>
     <string name="biz_dynamic_status_load_increasing">Load increasing</string>
-    <string name="biz_dynamic_status_auxiliary_governor_takes_priority">Auxiliary governor takes priority</string>
+    <string name="biz_dynamic_status_auxiliary_governor_takes_priority">Dynamic ceiling takes priority</string>
     <string name="biz_dynamic_status_cannot_safely_step_down">Cannot safely step down</string>
     <string name="biz_dynamic_status_no_suitable_frequency_step">No suitable frequency step</string>
     <string name="biz_dynamic_status_camera_in_use">Camera in use</string>
@@ -510,7 +510,7 @@
     <string name="biz_monitor_dynamic_caps_pending_verification">Dynamic caps pending verification</string>
     <string name="biz_monitor_deep_sleep">Deep sleep</string>
     <string name="biz_monitor_category">Category</string>
-    <string name="biz_monitor_auxiliary_governor">Auxiliary governor</string>
+    <string name="biz_monitor_auxiliary_governor">Dynamic ceiling</string>
     <string name="biz_monitor_verifying_handoff">Verifying handoff</string>
     <string name="biz_monitor_fas_tuning_active">FAS tuning active</string>
     <string name="biz_monitor_fas_pending_verification">FAS pending verification</string>
@@ -588,7 +588,7 @@
     <string name="biz_policy_kernel_tuning">Kernel tuning</string>
     <string name="biz_policy_general">General</string>
     <string name="biz_policy_global_settings">Global settings</string>
-    <string name="biz_policy_auxiliary_governor_low_battery_nighttime_and_system">Auxiliary governor, low battery, nighttime and system optimization</string>
+    <string name="biz_policy_auxiliary_governor_low_battery_nighttime_and_system">Dynamic ceiling, low battery, nighttime and system optimization</string>
     <string name="biz_policy_category_caps">Category caps</string>
     <string name="biz_policy_background_and_sleep">Background and sleep</string>
     <string name="biz_policy_use_preset">Use preset</string>
@@ -607,7 +607,7 @@
     <string name="biz_policy_apps_0_means_unlimited">0 means unlimited</string>
     <string name="biz_policy_apps_category_caps_round_down_to_available_steps">Category caps round down to available steps. Saving sets all three caps together without changing intermediate clusters or app lists.</string>
     <string name="biz_policy_apps_save_category">Save category</string>
-    <string name="biz_policy_cap_when_idle_try_lowering_caps_based_on">When idle, try lowering caps based on cluster headroom. Touch events cancel the reduction. Video stops at medium. The auxiliary governor takes priority.</string>
+    <string name="biz_policy_cap_when_idle_try_lowering_caps_based_on">Try one temporary step under sustained light load. Cancel on touch or rising load.</string>
     <string name="biz_policy_cap_cap_readback">Cap readback</string>
     <string name="biz_policy_cap_view_base_requested_and_actual_caps_by">View base, requested and actual caps by cluster</string>
     <string name="biz_policy_cap_save_your_changes_at_the_bottom_of">Save your changes at the bottom of this page.</string>
@@ -827,7 +827,7 @@
     <string name="biz_policy_game_status_no_safe_core_combination">No safe core combination</string>
     <string name="biz_policy_game_status_system_denied_thread_adjustments">System denied thread adjustments</string>
     <string name="biz_policy_game_status_scheduling_data_unavailable">Scheduling data unavailable</string>
-    <string name="biz_policy_global_auxiliary_governor">Auxiliary governor</string>
+    <string name="biz_policy_global_auxiliary_governor">Dynamic ceiling</string>
     <string name="biz_policy_global_fixed_mode">Fixed mode</string>
     <string name="biz_policy_global_try_one_step_lower_under_sustained_light">Try one step lower under sustained light load at high frequency. Pause for games, camera use, smart mode and charging.</string>
     <string name="biz_policy_global_system_statistics">System statistics</string>

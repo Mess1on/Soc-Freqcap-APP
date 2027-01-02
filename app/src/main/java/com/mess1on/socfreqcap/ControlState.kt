@@ -17,7 +17,7 @@ internal fun String.isControlPage() = when (this) {
 
 private val controls = listOf("alive", "paused", "disabled", "safemode", "pid", "strat", "cap_only", "sf_options",
     "cpu_control", "cpu_system", "cpu_downonly", "handoff_pending", "r4_charge", "r4_kernel", "r4_cpuset", "kt_cpuset_presets", "r4_boost",
-    "r4_min", "r4_offline", "r4_threads", "r4_limiter", "ta_tune_api", "ta_rules_api", "ta_profile_api", "ta_bind_api", "r4_fas", "fas_api", "fas_tune_api")
+    "r4_min", "r4_offline", "r4_threads", "r4_limiter", "r4_dynamic", "ta_tune_api", "ta_rules_api", "ta_profile_api", "ta_bind_api", "r4_fas", "fas_api", "fas_tune_api")
 
 internal fun Fields.controlsChanged(next: Fields, page: String): Boolean {
     if (controls.any { this[it] != next[it] }) return true

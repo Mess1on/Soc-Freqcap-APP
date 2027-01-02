@@ -116,4 +116,14 @@ class ControlStateTest {
         assertEquals(GroupEffect.DISABLED,live.groupEffect(2,false,false))
         assertEquals(mapOf("foreground" to "0-5", "top-app" to "0-7"), parseGroupRanges("foreground=0-5\ntop-app=0-7\nunknown=0-3\nrestricted=bad"))
     }
+
+    @org.junit.Test fun dynamicStateRequiresConfirmedReadback() {
+        val a=fields("lim=1\nlmwhy=matched")
+        org.junit.Assert.assertEquals(R.string.dc_running,a.dynamicCaption(true))
+        org.junit.Assert.assertEquals(R.string.dc_off,a.dynamicCaption(false))
+        org.junit.Assert.assertEquals(R.string.dc_wait,fields("lim=0\nlmwhy=matched").dynamicCaption(true))
+        org.junit.Assert.assertEquals(R.string.dc_base,fields("lim=0\nlmwhy=no_step").dynamicCaption(true))
+        org.junit.Assert.assertEquals(R.string.dc_pause,fields("lim=0\nlmwhy=touch").dynamicCaption(true))
+        org.junit.Assert.assertTrue(live.controlsChanged(live+("r4_dynamic" to "1"),"limiter"))
+    }
 }

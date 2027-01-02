@@ -15,7 +15,7 @@
     <string name="ia_mode_hint">Fixed limits or smart scheduling</string>
     <string name="ia_global">General settings</string>
     <string name="ia_battery">Charging, low battery and nighttime settings</string>
-    <string name="ia_global_hint">Governor, low battery and nighttime settings</string>
+    <string name="ia_global_hint">Low battery and nighttime settings</string>
     <string name="ia_cap">Frequency limits</string>
     <string name="ia_freq">Limits</string>
     <string name="ia_cpu_prime">Prime core</string>
@@ -130,9 +130,9 @@
     <string name="ia_no_matches">No installed apps match the configured list</string>
     <string name="ia_current_limits">Current limits</string>
     <string name="ia_peak_hint">Readback / hardware peak</string>
-    <string name="ia_limiter">Auxiliary governor</string>
-    <string name="ia_limiter_hint">Step down under sustained light load</string>
-    <string name="ia_limiter_view">System managed · sampling settings</string>
+    <string name="ia_limiter">Dynamic ceiling</string>
+    <string name="ia_limiter_hint">One temporary step during sustained light load</string>
+    <string name="ia_limiter_view">Update the paired module to use the dynamic ceiling.</string>
     <string name="ia_thread_view">System managed · app and game threads</string>
     <string name="ia_kernel_view">Governor and rate limit readings</string>
     <string name="ia_kernel_balanced">Balanced</string>
@@ -192,4 +192,13 @@
     <string name="gpu_live">Live %1$s</string>
     <string name="gpu_steps">%1$d steps</string>
     <string name="gpu_observed">Read only</string>
+    <string name="dc_summary">After 3 s of light load in fixed mode, briefly reduce one CPU domain by one step.</string>
+    <string name="dc_state">Status</string>
+    <string name="dc_off">Off</string>
+    <string name="dc_running">Temporary cap active</string>
+    <string name="dc_wait">Observing</string>
+    <string name="dc_pause">Paused</string>
+    <string name="dc_rest">Cooling down</string>
+    <string name="dc_base">Base cap only</string>
+    <string name="dc_confirm">This may affect responsiveness. Each trial lowers one domain by at most one step (14%). Check battery life and responsiveness after enabling.</string>
 </resources>

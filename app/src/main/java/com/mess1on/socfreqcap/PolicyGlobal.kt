@@ -1,29 +1,32 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 package com.mess1on.socfreqcap
 
+internal fun Fields.dynamicCaption(enabled: Boolean): Int = when {
+    !enabled -> R.string.dc_off
+    this["lim"] == "1" && this["lmwhy"] == "matched" -> R.string.dc_running
+    this["lmwhy"] in setOf("blocked", "model", "no_step", "domain", "floor", "conflict", "unowned") -> R.string.dc_base
+    this["lmwhy"] in setOf("guard", "charging", "plugged", "pressure", "power_unknown", "busy", "veto", "touch", "focus", "recovery") -> R.string.dc_pause
+    this["lmwhy"] in setOf("backoff", "spent", "trial_expired") -> R.string.dc_rest
+    else -> R.string.dc_wait
+}
+
 internal fun MainActivity.limiterPage() {
-    val supported = !capOnly || status.offersControl("r4_limiter")
+    val supported = status.offersControl("r4_limiter") && status["r4_dynamic"] == "1"
     if (supported) modeHint()
     val f = PolicyForm(this, fixedToolsEditable && supported)
     card {
-        toggle(this, getString(R.string.ia_limiter), "持续轻载且频率偏高时，尝试降低一个频率档位。",
+        toggle(this, getString(R.string.ia_limiter), getString(R.string.dc_summary),
             supported && f.on("LIMITER") && f.on("LIMITER_APPS", 1), f.canEdit && "LIMITER" in conf, icon = "gauge") { on ->
             f.put("LIMITER", if (on) "1" else "0", "0")
             if (on) f.put("LIMITER_APPS", "1", "1")
             render()
         }
-        if (!supported) body(this, "当前守护未开放辅助调速器。下方为保存的采样设置。")
-        else if (capOnly) row(this, "当前回读", listOfNotNull(status["lmsrc"], status["lmwhy"]).joinToString(" · "), status["lim"].orEmpty().ifBlank { "—" })
-        else if (!status["lim"].isNullOrBlank()) row(this, "当前回读", status["lmwhy"].orEmpty(), status["lmsrc"] ?: status["lim"].orEmpty())
+        if (!supported) body(this, getString(R.string.ia_limiter_view))
+        else row(this, getString(R.string.dc_state), value = getString(status.dynamicCaption(
+            conf["LIMITER"] == "1" && conf["LIMITER_APPS"] != "0")))
     }
-    if (supported && status.ecoEvidence()!=null) note(getString(R.string.eco_limit_help))
-    section("采样方式")
-    val samples = listOf("整簇平均", "最忙单核", "perf 事件")
-    segmentControl(samples, (f.n("LIMITER_SAMPLE", 3) - 1).coerceIn(0, 2), f.canEdit && "LIMITER_SAMPLE" in conf) {
-        if (it in samples.indices) f.stage("LIMITER_SAMPLE", it + 1, 3)
-    }
-    note("perf 不可用时回退到最忙单核。游戏、相机、智能调度或充电时暂停，负载回升时撤回额外限制。")
-    f.finish()
+    if (supported) note(getString(R.string.eco_limit_help))
+    f.finish(confirm = if (f.patch["LIMITER"] == "1") getString(R.string.dc_confirm) else "")
 }
 
 internal fun MainActivity.globalPage() {

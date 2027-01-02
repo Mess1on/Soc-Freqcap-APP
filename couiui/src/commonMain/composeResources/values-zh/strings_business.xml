@@ -235,7 +235,7 @@
     <string name="biz_dynamic_status_cooling_down">冷却中</string>
     <string name="biz_dynamic_status_high_cpu_queue_pressure">CPU 排队压力较高</string>
     <string name="biz_dynamic_status_load_increasing">负载升高</string>
-    <string name="biz_dynamic_status_auxiliary_governor_takes_priority">辅助调速器优先</string>
+    <string name="biz_dynamic_status_auxiliary_governor_takes_priority">动态封顶优先</string>
     <string name="biz_dynamic_status_cannot_safely_step_down">不满足安全降档条件</string>
     <string name="biz_dynamic_status_no_suitable_frequency_step">没有合适的目标频点</string>
     <string name="biz_dynamic_status_camera_in_use">相机使用中</string>
@@ -510,7 +510,7 @@
     <string name="biz_monitor_dynamic_caps_pending_verification">动态待复核</string>
     <string name="biz_monitor_deep_sleep">深睡</string>
     <string name="biz_monitor_category">分类</string>
-    <string name="biz_monitor_auxiliary_governor">辅助调速</string>
+    <string name="biz_monitor_auxiliary_governor">动态封顶</string>
     <string name="biz_monitor_verifying_handoff">交权核对</string>
     <string name="biz_monitor_fas_tuning_active">FAS 调频中</string>
     <string name="biz_monitor_fas_pending_verification">FAS 待复核</string>
@@ -588,7 +588,7 @@
     <string name="biz_policy_kernel_tuning">内核参数调优</string>
     <string name="biz_policy_general">通用</string>
     <string name="biz_policy_global_settings">全局配置</string>
-    <string name="biz_policy_auxiliary_governor_low_battery_nighttime_and_system">辅助调速、低电与夜间、系统优化</string>
+    <string name="biz_policy_auxiliary_governor_low_battery_nighttime_and_system">动态封顶、低电与夜间、系统优化</string>
     <string name="biz_policy_category_caps">分类上限</string>
     <string name="biz_policy_background_and_sleep">后台与休眠</string>
     <string name="biz_policy_use_preset">跟随预设</string>
@@ -607,7 +607,7 @@
     <string name="biz_policy_apps_0_means_unlimited">0 表示不限</string>
     <string name="biz_policy_apps_category_caps_round_down_to_available_steps">分类向下选档。保存会一并设置这三个上限，不改中间簇和应用名单。</string>
     <string name="biz_policy_apps_save_category">保存分类</string>
-    <string name="biz_policy_cap_when_idle_try_lowering_caps_based_on">安静时按各簇余量试降，触屏通知即撤回。视频最多中档，辅助调速器优先。</string>
+    <string name="biz_policy_cap_when_idle_try_lowering_caps_based_on">持续轻载时短暂降一档，触摸或负载回升即撤回。</string>
     <string name="biz_policy_cap_cap_readback">上限回读</string>
     <string name="biz_policy_cap_view_base_requested_and_actual_caps_by">查看各簇基础、请求与实际值</string>
     <string name="biz_policy_cap_save_your_changes_at_the_bottom_of">请在本页下方保存更改。</string>
@@ -827,7 +827,7 @@
     <string name="biz_policy_game_status_no_safe_core_combination">没有安全的核心组合</string>
     <string name="biz_policy_game_status_system_denied_thread_adjustments">系统未允许调整线程</string>
     <string name="biz_policy_game_status_scheduling_data_unavailable">调度信息不可用</string>
-    <string name="biz_policy_global_auxiliary_governor">辅助调速器</string>
+    <string name="biz_policy_global_auxiliary_governor">动态封顶</string>
     <string name="biz_policy_global_fixed_mode">固定模式</string>
     <string name="biz_policy_global_try_one_step_lower_under_sustained_light">持续轻载且频率偏高时试降一档；游戏、相机、智能模式和充电时暂停</string>
     <string name="biz_policy_global_system_statistics">系统统计</string>

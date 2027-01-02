@@ -111,7 +111,7 @@
     <string name="eco_probe_count">受限短路 %1$d · 暗屏轻检 %2$d · 提示失效 %3$d</string>
     <string name="eco_pair">自然功耗对照</string>
     <string name="eco_pair_count">有效窗口 %1$d · 匹配 %2$d · 暂缓试降 %3$d</string>
-    <string name="eco_limit_help">需手动开启。只在已持有的 CPU 域试降一档；缺少可核验模型或触摸退出信号时不试降。只检查输入设备是否有事件，不读取按键或坐标。</string>
+    <string name="eco_limit_help">触摸、负载回升或到期即撤回。充电、游戏、相机及证据不足时不试降，系统更低的上限优先。</string>
     <string name="ps_diagnostics">技术详情</string>
     <string name="ps_show">展开</string>
     <string name="ps_hide">收起</string>

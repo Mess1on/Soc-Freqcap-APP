@@ -15,7 +15,7 @@
     <string name="ia_mode_hint">固定限频或智能调度</string>
     <string name="ia_global">全局配置</string>
     <string name="ia_battery">充电、低电与夜间设置</string>
-    <string name="ia_global_hint">辅助调速、低电与夜间</string>
+    <string name="ia_global_hint">低电与夜间设置</string>
     <string name="ia_cap">限频策略</string>
     <string name="ia_freq">频点</string>
     <string name="ia_cpu_prime">超大核</string>
@@ -130,9 +130,9 @@
     <string name="ia_no_matches">未匹配到已安装的应用</string>
     <string name="ia_current_limits">当前上限</string>
     <string name="ia_peak_hint">读回值 / 硬件峰值</string>
-    <string name="ia_limiter">辅助调速器</string>
-    <string name="ia_limiter_hint">持续轻载时试降一档</string>
-    <string name="ia_limiter_view">系统调速 · 查看采样设置</string>
+    <string name="ia_limiter">动态封顶</string>
+    <string name="ia_limiter_hint">持续轻载时，按本机频表临时降一档</string>
+    <string name="ia_limiter_view">需更新配套模块后使用动态封顶。</string>
     <string name="ia_thread_view">系统调度 · 日常与游戏线程</string>
     <string name="ia_kernel_view">本机调速器与升降频读回</string>
     <string name="ia_kernel_balanced">均衡</string>
@@ -192,4 +192,13 @@
     <string name="gpu_live">实时 %1$s</string>
     <string name="gpu_steps">%1$d 档</string>
     <string name="gpu_observed">仅检测</string>
+    <string name="dc_summary">固定限频下，连续轻载 3 秒后，最多对一个 CPU 频域短暂降一档。</string>
+    <string name="dc_state">当前状态</string>
+    <string name="dc_off">未开启</string>
+    <string name="dc_running">临时降档中</string>
+    <string name="dc_wait">观察中</string>
+    <string name="dc_pause">已暂停</string>
+    <string name="dc_rest">冷却中</string>
+    <string name="dc_base">保持基础上限</string>
+    <string name="dc_confirm">可能降低短时性能。一次最多降一档，频率降幅不超过 14%。开启后请留意流畅度和续航。</string>
 </resources>
