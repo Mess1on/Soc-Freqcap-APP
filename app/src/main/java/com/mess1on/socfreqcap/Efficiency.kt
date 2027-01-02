@@ -4,7 +4,11 @@ package com.mess1on.socfreqcap
 import java.util.Locale
 
 /** These fields describe a past, confirmed frame, never a write capability. */
-internal data class MeterBucket(val ms:Long,val mj:Long) {
+internal data class MeterBucket(val ms:Long,val mj:Long,val chargeMj:Long=0) {
+    fun adjusted(pack:Pack):MeterBucket {
+        if(pack==Pack.SINGLE || chargeMj==mj)return this
+        return copy(mj=chargeMj+(mj-chargeMj)*pack.factor)
+    }
     val watts: Double? get() = if (ms >= 10000 && mj > 0) mj.toDouble()/ms else null
     val joules: Double? get() = if(ms>0 && mj>0) mj/1000.0 else null
 }
@@ -27,7 +31,9 @@ internal fun Fields.meterFrame():MeterFrame? {
     val state=row.substringBefore(',');if(state !in setOf("on","off","warmup","uncalibrated","charging","gap","unknown"))return null
     val n=row.substringAfter(',').counts(5)?:return null
     if(n[0]==0L&&n[1]!=0L || n[2]==0L&&n[3]!=0L)return null
-    return MeterFrame(state,MeterBucket(n[0],n[1]),MeterBucket(n[2],n[3]),n[4])
+    val share=if("eff_charge_mj" in this)getValue("eff_charge_mj").counts(2) ?: return null else listOf(0L,0L)
+    if(share[0]>n[1] || share[1]>n[3])return null
+    return MeterFrame(state,MeterBucket(n[0],n[1],share[0]),MeterBucket(n[2],n[3],share[1]),n[4])
 }
 internal fun Fields.effAxis(id:Int):AxisTime? {
     if(!freshStats() || id !in 0..16)return null
@@ -94,9 +100,10 @@ internal fun MainActivity.energyDiagnostics(m:MeterFrame) {
 
     section(getString(R.string.ef_meter),getString(label))
     card {
-        for((title,b) in listOf(R.string.ef_daily to m.lit, R.string.ef_dark to m.dark)){
-            val power=b.watts?.let{String.format(Locale.ROOT,"%.3f W",it*packMode.factor)}?:"—"
-            val detail=b.joules?.let{String.format(Locale.ROOT,"%.1f J · %s",it*packMode.factor,sec(b.ms))}?:getString(R.string.ef_unavailable)
+        for((title,raw) in listOf(R.string.ef_daily to m.lit, R.string.ef_dark to m.dark)){
+            val b=raw.adjusted(packMode)
+            val power=b.watts?.let{String.format(Locale.ROOT,"%.3f W",it)}?:"—"
+            val detail=b.joules?.let{String.format(Locale.ROOT,"%.1f J · %s",it,sec(b.ms))}?:getString(R.string.ef_unavailable)
             row(this,getString(title),detail,power)
         }
         row(this,getString(R.string.ef_gaps),getString(R.string.ef_refresh),m.gaps.toString(),icon="refresh",enabled=!busy){ refreshPage() }

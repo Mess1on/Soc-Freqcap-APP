@@ -40,6 +40,17 @@ class EfficiencyTest {
         for (bad in listOf("0,0,1,9,0,0,0","1,2,0,6,0,1,2","0,0,-1,0,0,0,0","0,0,1,0,0,0"))
             assertNull((s+("eff_routes" to bad)).routeStats())
     }
+    @Test fun chargeCounterIsNeverScaledTwice(){
+        val split=s+fields("eff_charge_mj=12000,57600")
+        val f=split.meterFrame()!!
+        assertEquals(48000L,f.lit.adjusted(Pack.DUAL).mj)
+        assertEquals(30000L,f.lit.adjusted(Pack.SINGLE).mj)
+        assertEquals(0.096,f.dark.adjusted(Pack.DUAL).watts!!,0.000001)
+        assertEquals(60000L,s.meterFrame()!!.lit.adjusted(Pack.DUAL).mj)
+        for(bad in listOf("0,-1","-1,0","30001,0","0,57601","0,0,0","1","x,y")) {
+            assertNull((s+("eff_charge_mj" to bad)).meterFrame())
+        }
+    }
     @Test fun powerUsesOnlyTheCorrespondingCoveredTime() {
         val meter=s.meterFrame()!!
         assertEquals(2.0,meter.lit.watts!!,0.00001)
